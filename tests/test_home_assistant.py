@@ -32,7 +32,10 @@ REPO_COMPONENTS = str(pathlib.Path(__file__).resolve().parent.parent / "custom_c
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations, hass):
-    """The test tool loads its own custom_components package: add ours to it."""
+    """The test tool loads its own custom_components package: add ours to it.
+
+    The fake stove listens on 127.0.0.1: the tests ask for ``socket_enabled``.
+    """
     import custom_components
     from homeassistant import loader
 
@@ -92,7 +95,7 @@ def _entity(hass: HomeAssistant, entry, domain: str, key: str) -> str:
     return entity_id
 
 
-async def test_setup_options_regulation_and_unload(hass: HomeAssistant, caplog) -> None:
+async def test_setup_options_regulation_and_unload(socket_enabled, hass: HomeAssistant, caplog) -> None:
     caplog.set_level(logging.WARNING)
     stove = await _start_stove()
     try:
@@ -151,7 +154,7 @@ async def _scenario_setup_options_regulation_and_unload(hass, stove, caplog) -> 
     assert not errors, errors
 
 
-async def test_choice_restored_after_restart(hass: HomeAssistant) -> None:
+async def test_choice_restored_after_restart(socket_enabled, hass: HomeAssistant) -> None:
     stove = await _start_stove()
     try:
         await _scenario_choice_restored(hass, stove)
