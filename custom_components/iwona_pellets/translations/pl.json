@@ -33,13 +33,34 @@
         "data": {
           "scan_interval": "Interwał odpytywania",
           "start_command": "Wartość zapisywana w celu uruchomienia pieca",
-          "sync_clock": "Ustaw zegar pieca z Home Assistant"
+          "sync_clock": "Ustaw zegar pieca z Home Assistant",
+          "room_sensors": "Czujniki temperatury pomieszczeń",
+          "min_sensors": "Minimalna liczba ważnych czujników",
+          "sensor_max_age": "Maksymalny wiek odczytu",
+          "max_gap": "Różnica dla prędkości maksymalnej",
+          "deadband": "Strefa nieczułości",
+          "speed_min": "Prędkość minimalna",
+          "speed_max": "Prędkość maksymalna",
+          "ramp": "Maksymalna zmiana na minutę"
         },
         "data_description": {
           "start_command": "1 = START (krótkie naciśnięcie), 2 = START z długim naciśnięciem. Spróbuj 2, jeśli 1 nie rozpala pieca.",
-          "sync_clock": "Jeśli data/godzina pieca różni się o więcej niż 2 minuty (np. po zaniku zasilania), zostanie ustawiona z Home Assistant (sprawdzanie przy każdym odpytaniu, najwyżej raz na godzinę)."
+          "sync_clock": "Jeśli data/godzina pieca różni się o więcej niż 2 minuty (np. po zaniku zasilania), zostanie ustawiona z Home Assistant (sprawdzanie przy każdym odpytaniu, najwyżej raz na godzinę).",
+          "room_sensors": "Pomieszczenia ogrzewane ciepłym powietrzem. Następnie wybierz „Regulacja pomieszczeń” w „Dystrybucja ciepłego powietrza”. Bez czujnika regulacja pozostaje wstrzymana.",
+          "sensor_max_age": "Starszy odczyt jest pomijany. Niektóre czujniki wysyłają wartość tylko przy zmianie: zachowaj co najmniej 120 min.",
+          "max_gap": "Różnica między wartością zadaną a średnią, która daje prędkość maksymalną (poniżej liniowo).",
+          "deadband": "Dopóki średnia mieści się w tej różnicy od wartości zadanej, prędkość się nie zmienia.",
+          "speed_min": "Prędkość pozostaje też w granicach pieca (domyślnie 40–100 %): dystrybucja nigdy się nie zatrzymuje."
         }
+      },
+      "weights": {
+        "title": "Wagi czujników",
+        "description": "Waga każdego czujnika w średniej (1 = normalna, 2 = liczy się podwójnie). Czujniki: {sensors}"
       }
+    },
+    "error": {
+      "speed_range": "Prędkość minimalna musi być mniejsza niż maksymalna.",
+      "min_sensors": "Minimalna liczba czujników jest większa niż liczba wybranych czujników."
     }
   },
   "selector": {
@@ -143,6 +164,22 @@
           "power_loss": "Zanik zasilania / ręczne wyłączenie",
           "buffer_sensor": "Czujnik bufora"
         }
+      },
+      "rooms_average_temperature": {
+        "name": "Średnia pomieszczeń"
+      },
+      "turbine_requested_speed": {
+        "name": "Żądana prędkość dystrybucji ciepłego powietrza"
+      },
+      "turbine_regulation_state": {
+        "name": "Stan regulacji pomieszczeń",
+        "state": {
+          "active": "Aktywna",
+          "sensor_missing": "Wstrzymana: brak czujnika lub za stary odczyt",
+          "stove_off": "Wstrzymana: piec nie grzeje",
+          "disabled": "Wyłączona",
+          "modbus_error": "Wstrzymana: błąd komunikacji"
+        }
       }
     },
     "binary_sensor": {
@@ -192,6 +229,12 @@
       },
       "target_room_temperature_night": {
         "name": "Zadana temperatura pomieszczenia (noc)"
+      },
+      "turbine_manual_speed": {
+        "name": "Prędkość ręczna dystrybucji ciepłego powietrza"
+      },
+      "rooms_target_temperature": {
+        "name": "Zadana pomieszczeń"
       }
     },
     "select": {
@@ -219,6 +262,13 @@
           "pellet": "Pellet",
           "wood": "Drewno",
           "wood_pellet": "Drewno i pellet"
+        }
+      },
+      "turbine_regulation": {
+        "name": "Dystrybucja ciepłego powietrza",
+        "state": {
+          "auto": "Automatyczna",
+          "rooms": "Regulacja pomieszczeń"
         }
       }
     },

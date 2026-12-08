@@ -16,6 +16,8 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -25,6 +27,22 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_DEADBAND,
+    CONF_MAX_GAP,
+    CONF_MIN_SENSORS,
+    CONF_RAMP,
+    CONF_ROOM_SENSORS,
+    CONF_ROOM_WEIGHTS,
+    CONF_SENSOR_MAX_AGE,
+    CONF_SPEED_MAX,
+    CONF_SPEED_MIN,
+    DEFAULT_DEADBAND,
+    DEFAULT_MAX_GAP,
+    DEFAULT_MIN_SENSORS,
+    DEFAULT_RAMP,
+    DEFAULT_SENSOR_MAX_AGE,
+    DEFAULT_SPEED_MAX,
+    DEFAULT_SPEED_MIN,
     CONF_FRAMING,
     CONF_SCAN_INTERVAL,
     CONF_SLAVE,
@@ -139,35 +157,61 @@ class IwonaConfigFlow(ConfigFlow, domain=DOMAIN):
         return IwonaOptionsFlow()
 
 
+def _number(low: float, high: float, step: float, unit: str | None = None) -> NumberSelector:
+    config: dict[str, Any] = {
+        "min": low, "max": high, "step": step, "mode": NumberSelectorMode.BOX,
+    }
+    if unit:  # never pass unit_of_measurement=None (the form cannot be shown)
+        config["unit_of_measurement"] = unit
+    return NumberSelector(NumberSelectorConfig(**config))
+
+
 class IwonaOptionsFlow(OptionsFlow):
-    """Polling interval and start command."""
+    """Polling, start command, clock, and the rooms regulation of the hot air."""
+
+    def __init__(self) -> None:
+        self._options: dict[str, Any] = {}
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        options = {**self.config_entry.options}
         if user_input is not None:
-            return self.async_create_entry(
-                data={
-                    CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
-                    CONF_START_COMMAND: int(user_input[CONF_START_COMMAND]),
-                    CONF_SYNC_CLOCK: bool(user_input[CONF_SYNC_CLOCK]),
-                }
-            )
-        options = self.config_entry.options
+            sensors = [str(e) for e in user_input.get(CONF_ROOM_SENSORS) or []]
+            self._options = {
+                CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                CONF_START_COMMAND: int(user_input[CONF_START_COMMAND]),
+                CONF_SYNC_CLOCK: bool(user_input[CONF_SYNC_CLOCK]),
+                CONF_ROOM_SENSORS: sensors,
+                CONF_MIN_SENSORS: int(user_input[CONF_MIN_SENSORS]),
+                CONF_SENSOR_MAX_AGE: int(user_input[CONF_SENSOR_MAX_AGE]),
+                CONF_MAX_GAP: float(user_input[CONF_MAX_GAP]),
+                CONF_DEADBAND: float(user_input[CONF_DEADBAND]),
+                CONF_SPEED_MIN: int(user_input[CONF_SPEED_MIN]),
+                CONF_SPEED_MAX: int(user_input[CONF_SPEED_MAX]),
+                CONF_RAMP: int(user_input[CONF_RAMP]),
+                CONF_ROOM_WEIGHTS: {
+                    e: w for e, w in (options.get(CONF_ROOM_WEIGHTS) or {}).items()
+                    if e in sensors
+                },
+            }
+            if self._options[CONF_SPEED_MIN] >= self._options[CONF_SPEED_MAX]:
+                errors["base"] = "speed_range"
+            elif self._options[CONF_MIN_SENSORS] > max(1, len(sensors)):
+                errors["base"] = "min_sensors"
+            elif len(sensors) > 1:
+                return await self.async_step_weights()
+            else:
+                self._options[CONF_ROOM_WEIGHTS] = {}
+                return self.async_create_entry(data=self._options)
+            options = {**options, **self._options}
         schema = vol.Schema(
             {
                 vol.Required(
                     CONF_SCAN_INTERVAL,
                     default=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-                ): NumberSelector(
-                    NumberSelectorConfig(
-                        min=MIN_SCAN_INTERVAL,
-                        max=MAX_SCAN_INTERVAL,
-                        step=1,
-                        unit_of_measurement="s",
-                        mode=NumberSelectorMode.BOX,
-                    )
-                ),
+                ): _number(MIN_SCAN_INTERVAL, MAX_SCAN_INTERVAL, 1, "s"),
                 vol.Required(
                     CONF_START_COMMAND,
                     default=str(options.get(CONF_START_COMMAND, DEFAULT_START_COMMAND)),
@@ -182,6 +226,59 @@ class IwonaOptionsFlow(OptionsFlow):
                     CONF_SYNC_CLOCK,
                     default=options.get(CONF_SYNC_CLOCK, DEFAULT_SYNC_CLOCK),
                 ): bool,
+                vol.Optional(
+                    CONF_ROOM_SENSORS, default=list(options.get(CONF_ROOM_SENSORS) or [])
+                ): EntitySelector(
+                    EntitySelectorConfig(
+                        domain="sensor", device_class="temperature", multiple=True
+                    )
+                ),
+                vol.Required(
+                    CONF_MIN_SENSORS,
+                    default=options.get(CONF_MIN_SENSORS, DEFAULT_MIN_SENSORS),
+                ): _number(1, 10, 1),
+                vol.Required(
+                    CONF_SENSOR_MAX_AGE,
+                    default=options.get(CONF_SENSOR_MAX_AGE, DEFAULT_SENSOR_MAX_AGE),
+                ): _number(5, 720, 5, "min"),
+                vol.Required(
+                    CONF_MAX_GAP, default=options.get(CONF_MAX_GAP, DEFAULT_MAX_GAP)
+                ): _number(0.5, 10, 0.5, "°C"),
+                vol.Required(
+                    CONF_DEADBAND, default=options.get(CONF_DEADBAND, DEFAULT_DEADBAND)
+                ): _number(0, 2, 0.1, "°C"),
+                vol.Required(
+                    CONF_SPEED_MIN, default=options.get(CONF_SPEED_MIN, DEFAULT_SPEED_MIN)
+                ): _number(40, 100, 5, "%"),
+                vol.Required(
+                    CONF_SPEED_MAX, default=options.get(CONF_SPEED_MAX, DEFAULT_SPEED_MAX)
+                ): _number(40, 100, 5, "%"),
+                vol.Required(
+                    CONF_RAMP, default=options.get(CONF_RAMP, DEFAULT_RAMP)
+                ): _number(5, 60, 5, "%"),
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+
+    async def async_step_weights(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Optional weight of each room sensor in the mean (1 = normal)."""
+        sensors = self._options[CONF_ROOM_SENSORS]
+        if user_input is not None:
+            self._options[CONF_ROOM_WEIGHTS] = {
+                e: float(user_input[e]) for e in sensors if float(user_input.get(e, 1)) != 1
+            }
+            return self.async_create_entry(data=self._options)
+        weights = self._options.get(CONF_ROOM_WEIGHTS) or {}
+        schema = vol.Schema(
+            {
+                vol.Required(e, default=weights.get(e, 1.0)): _number(0.1, 10, 0.1)
+                for e in sensors
+            }
+        )
+        return self.async_show_form(
+            step_id="weights",
+            data_schema=schema,
+            description_placeholders={"sensors": ", ".join(sensors)},
+        )

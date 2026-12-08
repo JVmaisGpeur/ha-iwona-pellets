@@ -30,6 +30,7 @@ from .const import (
 )
 from .display import decode_display, render_png
 from .protocol import ModbusClient, ModbusError, ModbusTimeout
+from .regulation import HotAirRegulation, WriteNotConfirmed
 from .registers import (
     BLOCK_COUNTERS,
     BLOCK_DISPLAY,
@@ -38,6 +39,12 @@ from .registers import (
     REG_ERRORS_2,
     parse_error_log,
     BLOCK_FUEL,
+    BLOCK_TURBINE_MODE,
+    REG_TURBINE_MODE,
+    REG_TURBINE_SPEED,
+    TURBINE_MODES,
+    TURBINE_SPEED_DEFAULT_LIMITS,
+    turbine_speed_value,
     BLOCK_INFO,
     BLOCK_MAX,
     BLOCK_MIN,
@@ -101,6 +108,8 @@ class IwonaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         # decoded error log (oldest first), refreshed when the error registers change
         self.error_log: list[dict] = []
         self._error_signature: tuple[int, int] | None = None
+        # hot-air distribution regulation from room sensors (options)
+        self.regulation = HotAirRegulation(self, dict(entry.options))
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -149,6 +158,17 @@ class IwonaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             high = maximums.get(setting + LIMIT_MAX_OFFSET)
             if low is not None and high is not None and signed16(high) > signed16(low):
                 self.limits[setting] = (signed16(low), signed16(high))
+        # limits of the manual turbine speed (221 / 321), outside the blocks above
+        try:
+            low = (await self._read_block((REG_TURBINE_SPEED + LIMIT_MIN_OFFSET, 1)))
+            high = (await self._read_block((REG_TURBINE_SPEED + LIMIT_MAX_OFFSET, 1)))
+        except ModbusError as err:
+            _LOGGER.debug("Cannot read the turbine speed limits: %s", err)
+            return
+        low_value = low[REG_TURBINE_SPEED + LIMIT_MIN_OFFSET]
+        high_value = high[REG_TURBINE_SPEED + LIMIT_MAX_OFFSET]
+        if 0 < low_value < high_value <= 100:
+            self.limits[REG_TURBINE_SPEED] = (low_value, high_value)
 
     async def _async_update_data(self) -> dict[int, int]:
         data: dict[int, int] = {}
@@ -157,6 +177,7 @@ class IwonaCoordinator(DataUpdateCoordinator[dict[int, int]]):
                 data.update(await self._read_block(block))
         except ModbusError as err:
             raise UpdateFailed(f"Error communicating with the stove: {err}") from err
+        await self._async_read_turbine_mode(data)
         await self._async_auto_sync_clock(data)
         await self._async_refresh_error_log(data)
         return data
@@ -175,6 +196,71 @@ class IwonaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         self.error_log = parse_error_log([values[start + i] for i in range(count)])
         self._error_signature = signature
 
+
+    async def _async_read_turbine_mode(self, data: dict[int, int]) -> None:
+        """Read the hot-air distribution mode (11001) without failing the poll.
+
+        A controller that refuses this register must not make every entity
+        unavailable: the mode entity alone then has no value.
+        """
+        try:
+            data.update(await self._read_block(BLOCK_TURBINE_MODE))
+        except ModbusError as err:
+            _LOGGER.debug("Cannot read the hot-air distribution mode: %s", err)
+
+    @property
+    def turbine_speed_limits(self) -> tuple[int, int]:
+        """Limits of the manual turbine speed, from the stove (221 / 321) if read."""
+        return self.limits.get(REG_TURBINE_SPEED, TURBINE_SPEED_DEFAULT_LIMITS)
+
+    async def async_write_turbine(self, register: int, value: int) -> int:
+        """Write the hot-air distribution mode (11001) or manual speed (121), read back.
+
+        Only these two registers, only the modes 0 (auto) and 2 (manual) and only
+        a speed inside the stove limits (221 / 321, 40..100 % by default) by steps
+        of 5 %. A write the stove ignores or does not keep raises
+        ``WriteNotConfirmed``; a communication error raises HomeAssistantError.
+        """
+        if register == REG_TURBINE_MODE:
+            if value not in TURBINE_MODES:
+                raise ValueError(f"Invalid hot-air distribution mode {value}")
+            what = "hot-air distribution mode"
+        elif register == REG_TURBINE_SPEED:
+            value = turbine_speed_value(value, self.turbine_speed_limits)
+            what = "hot-air distribution manual speed"
+        else:
+            raise ValueError(f"Register {register} is not a hot-air distribution register")
+        try:
+            await self.client.write_register(to_address(register), value)
+        except ModbusTimeout as err:
+            raise WriteNotConfirmed(
+                f"the controller ignored the {what} change (value out of its allowed "
+                "range, or the Modbus access level in the stove settings does not allow "
+                "this setting)"
+            ) from err
+        except ModbusError as err:
+            raise HomeAssistantError(f"Cannot write to the stove: {err}") from err
+        try:
+            applied = (await self._read_block((register, 1)))[register]
+        except ModbusError as err:
+            raise HomeAssistantError(f"Cannot verify the {what} change: {err}") from err
+        if self.data is not None:
+            self.async_set_updated_data({**self.data, register: applied})
+        if applied != value:
+            raise WriteNotConfirmed(
+                f"the controller kept the {what} value {applied} instead of {value}"
+            )
+        _LOGGER.debug("Hot-air distribution: %s set to %s", what, value)
+        return applied
+
+    async def async_set_turbine_speed(self, value: float) -> None:
+        """Change the manual hot-air distribution speed (register 121), read back.
+
+        The value is rounded to the 5 % step and must stay inside the limits read
+        from the stove (221 / 321, 40..100 % by default).
+        """
+        await self.async_write_turbine(REG_TURBINE_SPEED, value)
+        await self.async_request_refresh()
 
     @staticmethod
     def controller_clock(data: dict[int, int]) -> datetime | None:

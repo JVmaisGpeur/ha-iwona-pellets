@@ -33,13 +33,34 @@
         "data": {
           "scan_interval": "Abfrageintervall",
           "start_command": "Zum Starten gesendeter Wert",
-          "sync_clock": "Ofenuhr von Home Assistant stellen"
+          "sync_clock": "Ofenuhr von Home Assistant stellen",
+          "room_sensors": "Raumtemperatursensoren",
+          "min_sensors": "Mindestanzahl gültiger Sensoren",
+          "sensor_max_age": "Maximales Alter eines Messwerts",
+          "max_gap": "Abweichung für die Höchstdrehzahl",
+          "deadband": "Totzone",
+          "speed_min": "Mindestdrehzahl",
+          "speed_max": "Höchstdrehzahl",
+          "ramp": "Maximale Änderung pro Minute"
         },
         "data_description": {
           "start_command": "1 = START (kurzer Tastendruck), 2 = START mit langem Tastendruck. Versuchen Sie 2, wenn 1 den Ofen nicht zündet.",
-          "sync_clock": "Weicht Datum/Uhrzeit des Ofens um mehr als 2 Minuten ab (z. B. nach einem Stromausfall), wird sie von Home Assistant gestellt (Prüfung bei jeder Abfrage, höchstens einmal pro Stunde)."
+          "sync_clock": "Weicht Datum/Uhrzeit des Ofens um mehr als 2 Minuten ab (z. B. nach einem Stromausfall), wird sie von Home Assistant gestellt (Prüfung bei jeder Abfrage, höchstens einmal pro Stunde).",
+          "room_sensors": "Räume, die mit Warmluft beheizt werden. Danach „Raumregelung“ in „Warmluftverteilung“ wählen. Ohne Sensor bleibt die Regelung ausgesetzt.",
+          "sensor_max_age": "Ältere Messwerte werden ignoriert. Manche Sensoren senden nur bei Änderung: mindestens 120 min beibehalten.",
+          "max_gap": "Abweichung zwischen Sollwert und Mittelwert, die die Höchstdrehzahl ergibt (darunter linear).",
+          "deadband": "Solange der Mittelwert innerhalb dieser Abweichung vom Sollwert bleibt, ändert sich die Drehzahl nicht.",
+          "speed_min": "Die Drehzahl bleibt auch innerhalb der Grenzen des Ofens (standardmäßig 40 bis 100 %): die Verteilung stoppt nie."
         }
+      },
+      "weights": {
+        "title": "Gewichtung der Sensoren",
+        "description": "Gewicht jedes Sensors im Mittelwert (1 = normal, 2 = zählt doppelt). Sensoren: {sensors}"
       }
+    },
+    "error": {
+      "speed_range": "Die Mindestdrehzahl muss kleiner als die Höchstdrehzahl sein.",
+      "min_sensors": "Die Mindestanzahl der Sensoren ist größer als die Anzahl der gewählten Sensoren."
     }
   },
   "selector": {
@@ -143,6 +164,22 @@
           "power_loss": "Stromausfall / manuell aus",
           "buffer_sensor": "Pufferfühler"
         }
+      },
+      "rooms_average_temperature": {
+        "name": "Mittelwert Räume"
+      },
+      "turbine_requested_speed": {
+        "name": "Angeforderte Drehzahl Warmluftverteilung"
+      },
+      "turbine_regulation_state": {
+        "name": "Status Raumregelung",
+        "state": {
+          "active": "Aktiv",
+          "sensor_missing": "Ausgesetzt: Sensor fehlt oder zu alt",
+          "stove_off": "Ausgesetzt: Ofen heizt nicht",
+          "disabled": "Aus",
+          "modbus_error": "Ausgesetzt: Kommunikationsfehler"
+        }
       }
     },
     "binary_sensor": {
@@ -192,6 +229,12 @@
       },
       "target_room_temperature_night": {
         "name": "Soll-Raumtemperatur (Nacht)"
+      },
+      "turbine_manual_speed": {
+        "name": "Manuelle Drehzahl Warmluftverteilung"
+      },
+      "rooms_target_temperature": {
+        "name": "Sollwert Räume"
       }
     },
     "select": {
@@ -219,6 +262,13 @@
           "pellet": "Pellets",
           "wood": "Holz",
           "wood_pellet": "Holz und Pellets"
+        }
+      },
+      "turbine_regulation": {
+        "name": "Warmluftverteilung",
+        "state": {
+          "auto": "Automatisch",
+          "rooms": "Raumregelung"
         }
       }
     },

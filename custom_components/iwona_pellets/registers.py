@@ -62,6 +62,22 @@ CLOCK_REGISTERS = tuple(range(109, 116))
 # stove's display (0 = pellet, 1 = wood, 2 = wood and pellet).
 REG_FUEL_MODE = 10102
 
+# Hot-air distribution ("turbine" in the controller menus). Internal names keep
+# "turbine" so the entities stay stable; only the visible labels say "hot-air
+# distribution".
+# Setting 10.01 "Pilote turbine": 0 = auto (speed follows the casing temperature),
+# 1 = thermostat, 2 = manual (order of the stove menu, auto and manual confirmed
+# on the stove). Thermostat is deliberately not offered: only auto and manual
+# (the speed set by the room regulation) can be chosen or written.
+REG_TURBINE_MODE = 11001
+TURBINE_MODES: dict[int, str] = {0: "auto", 2: "manual"}
+TURBINE_MODE_AUTO = 0
+TURBINE_MODE_MANUAL = 2
+# Basic setting 121: manual speed of the turbine, in %; limits in 221 / 321.
+REG_TURBINE_SPEED = 121
+TURBINE_SPEED_STEP = 5
+TURBINE_SPEED_DEFAULT_LIMITS = (40, 100)
+
 # Minimum / maximum allowed values of setting N are in N + 100 / N + 200.
 LIMIT_MIN_OFFSET = 100
 LIMIT_MAX_OFFSET = 200
@@ -79,6 +95,7 @@ BLOCK_STATES = (1, 38)
 BLOCK_SETTINGS = (100, 24)  # 100..123
 BLOCK_COUNTERS = (REG_BURNER_HOURS, 2)
 BLOCK_FUEL = (REG_FUEL_MODE, 1)
+BLOCK_TURBINE_MODE = (REG_TURBINE_MODE, 1)
 # Virtual keyboard of the terminal region: writing a key code is the same as pressing
 # the key on the controller (the controller clears the register by itself).
 REG_KEYBOARD = 41512
@@ -167,6 +184,11 @@ FUEL_PELLET = 0
 PROCESS_STATE_STOP = 0
 
 
+# Process states in which the stove heats: the only states where the hot-air
+# distribution regulation may drive the speed (power stabilisation .. add wood).
+HEATING_STATES = frozenset({8, 9, 10, 11, 20, 21, 22})
+
+
 def fuel_change_allowed(current: int | None, new: int, process_state: int | None) -> bool:
     """Whether the fuel mode may be changed right now.
 
@@ -234,6 +256,19 @@ def parse_error_log(values: list[int]) -> list[dict]:
                 }
             )
     return result
+
+
+def turbine_speed_value(value: float, limits: tuple[int, int]) -> int:
+    """Manual turbine speed to write: rounded to the 5 % step, inside the limits.
+
+    Raises ``ValueError`` when the value is outside the limits read from the stove,
+    so a wrong value is refused instead of being silently changed.
+    """
+    low, high = limits
+    speed = int(round(value / TURBINE_SPEED_STEP) * TURBINE_SPEED_STEP)
+    if not low <= speed <= high:
+        raise ValueError(f"Speed {speed} % outside the stove limits {low}..{high} %")
+    return speed
 
 
 def signed16(value: int) -> int:

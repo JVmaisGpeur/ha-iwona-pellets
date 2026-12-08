@@ -33,13 +33,34 @@
         "data": {
           "scan_interval": "Intervalle d'interrogation",
           "start_command": "Valeur écrite pour démarrer le poêle",
-          "sync_clock": "Mettre le poêle à l'heure de Home Assistant"
+          "sync_clock": "Mettre le poêle à l'heure de Home Assistant",
+          "room_sensors": "Capteurs de température des pièces",
+          "min_sensors": "Nombre minimum de capteurs valides",
+          "sensor_max_age": "Âge maximum d'une mesure",
+          "max_gap": "Écart pour la vitesse maximale",
+          "deadband": "Zone morte",
+          "speed_min": "Vitesse minimale",
+          "speed_max": "Vitesse maximale",
+          "ramp": "Variation maximale par minute"
         },
         "data_description": {
           "start_command": "1 = START (appui court), 2 = START avec appui long. Essayez 2 si 1 n'allume pas le poêle.",
-          "sync_clock": "Si la date/heure du poêle diffère de plus de 2 minutes (par exemple après une coupure de courant), elle est réécrite depuis Home Assistant (vérifié à chaque lecture, au plus une fois par heure)."
+          "sync_clock": "Si la date/heure du poêle diffère de plus de 2 minutes (par exemple après une coupure de courant), elle est réécrite depuis Home Assistant (vérifié à chaque lecture, au plus une fois par heure).",
+          "room_sensors": "Pièces à chauffer avec l'air chaud. Choisissez ensuite « Régulation pièces » dans « Distribution d'air chaud ». Sans capteur, la régulation reste suspendue.",
+          "sensor_max_age": "Une mesure plus ancienne est ignorée. Certaines sondes n'envoient une valeur que lorsqu'elle change : gardez au moins 120 min.",
+          "max_gap": "Écart entre la consigne pièces et la moyenne qui donne la vitesse maximale (linéaire en dessous).",
+          "deadband": "Tant que la moyenne reste à moins de cet écart de la consigne, la vitesse ne change pas.",
+          "speed_min": "La vitesse reste aussi dans les limites du poêle (40 à 100 % par défaut) : jamais d'arrêt de la distribution."
         }
+      },
+      "weights": {
+        "title": "Poids des capteurs",
+        "description": "Poids de chaque capteur dans la moyenne (1 = normal, 2 = compte double). Capteurs : {sensors}"
       }
+    },
+    "error": {
+      "speed_range": "La vitesse minimale doit être inférieure à la vitesse maximale.",
+      "min_sensors": "Le nombre minimum de capteurs dépasse le nombre de capteurs choisis."
     }
   },
   "selector": {
@@ -143,6 +164,22 @@
           "power_loss": "Coupure de courant / arrêt manuel",
           "buffer_sensor": "Sonde tampon"
         }
+      },
+      "rooms_average_temperature": {
+        "name": "Moyenne pièces"
+      },
+      "turbine_requested_speed": {
+        "name": "Vitesse demandée distribution d'air chaud"
+      },
+      "turbine_regulation_state": {
+        "name": "État de la régulation pièces",
+        "state": {
+          "active": "Active",
+          "sensor_missing": "Suspendue : capteur manquant ou trop ancien",
+          "stove_off": "Suspendue : poêle pas en chauffe",
+          "disabled": "Désactivée",
+          "modbus_error": "Suspendue : erreur de communication"
+        }
       }
     },
     "binary_sensor": {
@@ -192,6 +229,12 @@
       },
       "target_room_temperature_night": {
         "name": "Consigne ambiance (nuit)"
+      },
+      "turbine_manual_speed": {
+        "name": "Vitesse manuelle distribution d'air chaud"
+      },
+      "rooms_target_temperature": {
+        "name": "Consigne pièces"
       }
     },
     "select": {
@@ -219,6 +262,13 @@
           "pellet": "Pellet",
           "wood": "Bois",
           "wood_pellet": "Bois/Pellet"
+        }
+      },
+      "turbine_regulation": {
+        "name": "Distribution d'air chaud",
+        "state": {
+          "auto": "Automatique",
+          "rooms": "Régulation pièces"
         }
       }
     },

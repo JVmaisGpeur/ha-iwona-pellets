@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import json
+import os
 import sys
 from types import SimpleNamespace
 
@@ -22,6 +23,7 @@ reg = importlib.import_module(f"{pkg}.registers")
 proto = importlib.import_module(f"{pkg}.protocol")
 const = importlib.import_module(f"{pkg}.const")
 init_mod = importlib.import_module(pkg)
+regulation_mod = importlib.import_module(f"{pkg}.regulation")
 platforms = {
     name: importlib.import_module(f"{pkg}.{name}")
     for name in ("sensor", "binary_sensor", "switch", "number", "select", "button", "image")
@@ -31,6 +33,40 @@ HomeAssistantError = sys.modules["homeassistant.exceptions"].HomeAssistantError
 
 def run(coro):
     return asyncio.run(coro)
+
+
+class FakeRegistry:
+    def __init__(self):
+        self.entities = {}
+
+    def async_get_entity_id(self, domain, platform, unique_id):
+        return next((e for e, u in self.entities.items() if u == unique_id), None)
+
+    def async_remove(self, entity_id):
+        del self.entities[entity_id]
+
+
+class FakeStates:
+    def __init__(self):
+        self.values = {}
+
+    def set(self, entity_id, value, age_min=1):
+        from datetime import datetime, timedelta, timezone
+        when = datetime.now(timezone.utc) - timedelta(minutes=age_min)
+        self.values[entity_id] = SimpleNamespace(
+            state=str(value), last_updated=when, last_reported=when)
+
+    def get(self, entity_id):
+        return self.values.get(entity_id)
+
+
+def make_hass(language="fr"):
+    bus = SimpleNamespace(listeners=[])
+    bus.async_listen_once = lambda event, cb: bus.listeners.append(event) or (lambda: None)
+    return SimpleNamespace(
+        states=FakeStates(), notifications=[], entity_registry=FakeRegistry(),
+        config=SimpleNamespace(language=language), bus=bus,
+    )
 
 
 def make_entry(stove, framing, **options):
@@ -64,6 +100,9 @@ def seed(stove):
     set_reg(108, 180)
     set_reg(116, 0)         # day
     set_reg(10102, 1)       # fuel mode: wood
+    set_reg(11001, 0)       # hot-air distribution: auto
+    set_reg(121, 60)        # manual hot-air distribution speed 60 %
+    set_reg(221, 40); set_reg(321, 100)
     set_reg(40064, 1234)
     set_reg(40065, 87)
     # limits (min/max of settings 100, 107, 108)
@@ -229,8 +268,31 @@ def test_options_flow():
         flow = config_flow.IwonaOptionsFlow()
         flow.config_entry = SimpleNamespace(options={})
         assert (await flow.async_step_init())["type"] == "form"
-        result = await flow.async_step_init({"scan_interval": 30.0, "start_command": "2", "sync_clock": False})
-        assert result["data"] == {"scan_interval": 30, "start_command": 2, "sync_clock": False}
+        base = {"scan_interval": 30.0, "start_command": "2", "sync_clock": False,
+                "min_sensors": 1.0, "sensor_max_age": 120.0, "max_gap": 3.0, "deadband": 0.5,
+                "speed_min": 40.0, "speed_max": 100.0, "ramp": 10.0}
+        result = await flow.async_step_init(base)   # no room sensor: allowed
+        assert result["data"] == {
+            "scan_interval": 30, "start_command": 2, "sync_clock": False,
+            "room_sensors": [], "min_sensors": 1, "sensor_max_age": 120, "max_gap": 3.0,
+            "deadband": 0.5, "speed_min": 40, "speed_max": 100, "ramp": 10, "room_weights": {},
+        }
+        # one sensor: no weight step
+        result = await flow.async_step_init({**base, "room_sensors": ["sensor.bath"]})
+        assert result["type"] == "create_entry" and result["data"]["room_sensors"] == ["sensor.bath"]
+        # inconsistent speeds or minimum of sensors: error, form shown again
+        result = await flow.async_step_init({**base, "speed_min": 80.0, "speed_max": 60.0})
+        assert result["type"] == "form" and result["errors"] == {"base": "speed_range"}
+        result = await flow.async_step_init({**base, "room_sensors": ["sensor.bath"], "min_sensors": 2.0})
+        assert result["errors"] == {"base": "min_sensors"}
+        # several sensors: weight step, weight 1 is not stored
+        flow.config_entry = SimpleNamespace(options={"room_weights": {"sensor.bath": 2.0, "sensor.old": 3.0}})
+        result = await flow.async_step_init({**base, "room_sensors": ["sensor.bath", "sensor.hall"]})
+        assert result["type"] == "form" and result["step_id"] == "weights"
+        assert result["placeholders"] == {"sensors": "sensor.bath, sensor.hall"}
+        result = await flow.async_step_weights({"sensor.bath": 2.0, "sensor.hall": 1.0})
+        assert result["data"]["room_weights"] == {"sensor.bath": 2.0}
+        assert result["data"]["room_sensors"] == ["sensor.bath", "sensor.hall"]
 
     run(scenario())
 
@@ -243,7 +305,7 @@ def test_translations_match_entities():
         return ents
 
     ents = run(scenario())
-    base = importlib.import_module(pkg).__file__.rsplit("/", 1)[0]
+    base = os.path.dirname(importlib.import_module(pkg).__file__)
     for lang in ("en", "fr"):
         tr = json.load(open(f"{base}/translations/{lang}.json", encoding="utf-8"))
         for platform, entities in ents.items():
@@ -256,6 +318,16 @@ def test_translations_match_entities():
         assert set(states) == set(reg.PROCESS_STATES.values()), lang
         for spec in reg.SELECTS:
             assert set(tr["entity"]["select"][spec.key]["state"]) == set(spec.options.values()), lang
+        assert set(tr["entity"]["select"]["turbine_regulation"]["state"]) == set(regulation_mod.CHOICES), lang
+        assert set(tr["entity"]["sensor"]["turbine_regulation_state"]["state"]) == set(
+            regulation_mod.REGULATION_STATES), lang
+        assert "turbine_mode" not in tr["entity"]["select"], lang
+        opts = tr["options"]["step"]["init"]["data"]
+        assert set(opts) == {"scan_interval", "start_command", "sync_clock", "room_sensors",
+                             "min_sensors", "sensor_max_age", "max_gap", "deadband",
+                             "speed_min", "speed_max", "ramp"}, lang
+        assert set(tr["options"]["error"]) == {"speed_range", "min_sensors"}, lang
+        assert "{sensors}" in tr["options"]["step"]["weights"]["description"], lang
         # config-flow keys
         user = tr["config"]["step"]["user"]["data"]
         assert set(user) == {"name", "host", "port", "slave", "framing"}
@@ -286,9 +358,14 @@ def test_setup_and_unload_entry():
         entry = make_entry(stove, proto.FRAMING_RTU_OVER_TCP)
         entry.async_on_unload = lambda cb: None
         entry.add_update_listener = lambda cb: cb
-        hass = SimpleNamespace(config_entries=ConfigEntries())
+        hass = make_hass()
+        hass.config_entries = ConfigEntries()
+        hass.entity_registry.entities["select.old_mode"] = "abc123_turbine_mode"
         try:
             assert await init_mod.async_setup_entry(hass, entry) is True
+            # the trial selector of the raw mode is removed from the registry
+            assert hass.entity_registry.entities == {}
+            assert hass.bus.listeners == ["homeassistant_stop"]
             assert entry.runtime_data.data[1] == 62
             assert sorted(hass.config_entries.forwarded) == sorted(
                 p.value for p in init_mod.PLATFORMS
@@ -403,6 +480,275 @@ def test_fuel_mode():
             with pytest.raises(HomeAssistantError):
                 await sel.async_select_option("wood_pellet")
             assert stove.regs[10101] == 1
+        finally:
+            await coord.client.close()
+            await stove.stop()
+
+    run(scenario())
+
+
+def test_manual_speed_number_and_turbine_writes():
+    async def scenario():
+        stove, coord, ents = await setup()
+        num = {e._attr_translation_key: e for e in ents["number"]}["turbine_manual_speed"]
+        try:
+            # diagnostic entity: disabled by default; the raw mode selector is gone
+            assert num._attr_entity_registry_enabled_default is False
+            assert "turbine_mode" not in {e._attr_translation_key for e in ents["select"]}
+            assert (num.native_value, num.native_min_value, num.native_max_value) == (60, 40, 100)
+            assert num._attr_native_step == 5
+            await num.async_set_native_value(50)
+            assert stove.writes[-1] == (120, 50) and num.native_value == 50
+            await num.async_set_native_value(72)          # rounded to the 5 % step
+            assert stove.writes[-1] == (120, 70)
+            await coord.async_write_turbine(11001, 2)
+            assert stove.regs[11000] == 2 and coord.data[11001] == 2
+            await coord.async_write_turbine(11001, 0)
+            # outside the limits, thermostat mode, other registers: refused, nothing written
+            n = len(stove.writes)
+            for bad in (35, 105):
+                with pytest.raises(ValueError):
+                    await num.async_set_native_value(bad)
+            for bad in (1, 3):
+                with pytest.raises(ValueError):
+                    await coord.async_write_turbine(11001, bad)
+            with pytest.raises(ValueError):
+                await coord.async_write_turbine(102, 0)
+            assert len(stove.writes) == n
+            # the generic write path stays locked for both registers
+            for register in (121, 11001):
+                with pytest.raises(ValueError):
+                    await coord.async_write(register, 2)
+            # controller keeps another value: WriteNotConfirmed, real value shown
+            stove.on_write = lambda addr, value: stove.regs.__setitem__(addr, 0) if addr == 11000 else None
+            with pytest.raises(regulation_mod.WriteNotConfirmed):
+                await coord.async_write_turbine(11001, 2)
+            assert coord.data[11001] == 0
+            stove.on_write = None
+            # controller ignores the write: WriteNotConfirmed too, value unchanged
+            stove.read_only.add(120)
+            coord.client.timeout = 0.3
+            with pytest.raises(regulation_mod.WriteNotConfirmed):
+                await num.async_set_native_value(90)
+            assert stove.regs[120] == 70
+        finally:
+            await coord.client.close()
+            await stove.stop()
+
+    run(scenario())
+
+
+async def setup_regulation(**options):
+    """Stove heating (modulated power), blower at 45 % in auto, one room at 18.3 degC."""
+    options = {"room_sensors": ["sensor.bath"], **options}
+    stove, coord, ents = await setup(**options)
+    hass = make_hass()
+    coord.hass = hass
+    stove.regs[16] = 45                                # register 17: blower power
+    await coord.async_refresh()
+    hass.states.set("sensor.bath", 18.3)
+    by_key = {e._attr_translation_key: e for group in ents.values() for e in group}
+    return stove, coord, hass, by_key
+
+
+def test_regulation_drives_the_speed():
+    async def scenario():
+        stove, coord, hass, ent = await setup_regulation()
+        r = coord.regulation
+        sel, target = ent["turbine_regulation"], ent["rooms_target_temperature"]
+        try:
+            # entities: selector, setpoint, diagnostics (enabled, diagnostic category)
+            assert sel._attr_options == ["auto", "rooms"] and sel.current_option == "auto"
+            assert (target.native_value, target._attr_native_min_value,
+                    target._attr_native_max_value, target._attr_native_step) == (20.0, 5.0, 30.0, 0.5)
+            for key in ("rooms_average_temperature", "turbine_requested_speed", "turbine_regulation_state"):
+                assert ent[key]._attr_entity_category == "diagnostic"
+            assert ent["turbine_regulation_state"]._attr_options == list(regulation_mod.REGULATION_STATES)
+            # off: the average is shown, nothing is written
+            n = len(stove.writes)
+            await r.async_cycle()
+            assert r.state == "disabled" and r.average == 18.3 and len(stove.writes) == n
+            assert ent["rooms_average_temperature"].native_value == 18.3
+            # rooms regulation: from the real speed 45 % (not the stored 60 %),
+            # +10 % ramp -> 55 %, written before the switch to manual
+            await sel.async_select_option("rooms")
+            assert sel.current_option == "rooms" and r.state == "active"
+            assert stove.writes[-2:] == [(120, 55), (11000, 2)]
+            assert ent["turbine_requested_speed"].native_value == 55
+            assert ent["turbine_regulation_state"].native_value == "active"
+            # next cycle within 30 s: target 65 % but no write (S5)
+            n = len(stove.writes)
+            await r.async_cycle()
+            assert r.requested == 65 and len(stove.writes) == n
+            for expected in (65, 75, 75):              # gap 1.7 of 3 -> 74 % -> 75 %
+                r._last_speed_write -= 31
+                await r.async_cycle()
+                assert coord.data[121] == expected
+            assert stove.writes[-1] == (120, 75)
+            # rooms at the setpoint +/- dead band: speed kept
+            hass.states.set("sensor.bath", 19.6)
+            r._last_speed_write -= 31
+            await r.async_cycle()
+            assert r.requested == 75 and stove.writes[-1] == (120, 75)
+            # rooms warmer than the setpoint: down by 10 % per cycle to 40 %
+            hass.states.set("sensor.bath", 21.0)
+            for expected in (65, 55, 45, 40, 40):
+                r._last_speed_write -= 31
+                await r.async_cycle()
+                assert coord.data[121] == expected
+            # setpoint raised from the entity (rounded to 0.5): cold rooms again
+            await target.async_set_native_value(25.2)
+            assert r.setpoint == 25.0 and target.native_value == 25.0
+            with pytest.raises(ValueError):
+                await target.async_set_native_value(31)
+            # back to automatic: the stove drives the fan again
+            await sel.async_select_option("auto")
+            assert stove.regs[11000] == 0 and r.state == "disabled" and r.requested is None
+            assert hass.notifications == []
+        finally:
+            await coord.client.close()
+            await stove.stop()
+
+    run(scenario())
+
+
+def test_regulation_fallbacks():
+    async def scenario():
+        stove, coord, hass, ent = await setup_regulation()
+        r = coord.regulation
+        try:
+            await r.async_set_enabled(True)
+            assert stove.regs[11000] == 2
+            # sensor older than 120 min: auto at once (S1), back when it reports
+            hass.states.set("sensor.bath", 18.3, age_min=121)
+            await r.async_cycle()
+            assert r.state == "sensor_missing" and stove.regs[11000] == 0 and r.average is None
+            hass.states.set("sensor.bath", "unavailable")
+            await r.async_cycle()
+            assert r.state == "sensor_missing"
+            hass.states.set("sensor.bath", 18.3, age_min=119)
+            await r.async_cycle()
+            assert r.state == "active" and stove.regs[11000] == 2
+            # stove stops heating (extinction): auto, no speed write
+            stove.regs[5] = 13
+            await coord.async_refresh()
+            n = len(stove.writes)
+            await r.async_cycle()
+            assert r.state == "stove_off" and stove.writes[n:] == [(11000, 0)]
+            await r.async_cycle()                       # nothing more to write
+            assert len(stove.writes) == n + 1
+            stove.regs[5] = 21                          # work wood: regulation again
+            await coord.async_refresh()
+            await r.async_cycle()
+            assert r.state == "active" and stove.regs[11000] == 2
+            # communication lost: suspended, still enabled, nothing written
+            coord.last_update_success = False
+            n = len(stove.writes)
+            await r.async_cycle()
+            assert r.state == "modbus_error" and r.enabled and len(stove.writes) == n
+            coord.last_update_success = True
+            # Home Assistant stops: auto (S1)
+            await r.async_shutdown()
+            assert stove.regs[11000] == 0
+        finally:
+            await coord.client.close()
+            await stove.stop()
+
+    run(scenario())
+
+
+def test_regulation_write_not_confirmed():
+    async def scenario():
+        stove, coord, hass, ent = await setup_regulation()
+        r = coord.regulation
+        try:
+            # the stove refuses manual mode (read back 0): regulation off + notification (S2)
+            stove.on_write = lambda addr, value: stove.regs.__setitem__(addr, 0) if addr == 11000 else None
+            await ent["turbine_regulation"].async_select_option("rooms")
+            assert r.enabled is False and r.state == "disabled"
+            assert ent["turbine_regulation"].current_option == "auto"
+            assert len(hass.notifications) == 1
+            nid, title, message = hass.notifications[0]
+            assert nid == "iwona_pellets_hot_air_regulation" and "désactivée" in title
+        finally:
+            await coord.client.close()
+            await stove.stop()
+
+    run(scenario())
+
+
+def test_regulation_restart_and_restore():
+    async def scenario():
+        stove, coord, hass, ent = await setup_regulation()
+        r = coord.regulation
+        try:
+            # S4: manual mode left without an active regulation -> auto at start
+            stove.regs[11000] = 2
+            await coord.async_refresh()
+            await r.async_start()
+            assert stove.regs[11000] == 0 and r.state == "disabled"
+            # choice and setpoint restored after a restart: the regulation goes on
+            sel, target = ent["turbine_regulation"], ent["rooms_target_temperature"]
+            sel.last_state = SimpleNamespace(state="rooms")
+            target.last_state = SimpleNamespace(state="21.5")
+            await sel.async_added_to_hass()
+            await target.async_added_to_hass()
+            assert r.enabled and r.setpoint == 21.5 and len(sel.removers) == 1
+            await r.async_start()
+            assert r.state == "active" and stove.regs[11000] == 2
+            # an invalid saved setpoint is ignored
+            target.last_state = SimpleNamespace(state="unknown")
+            await target.async_added_to_hass()
+            assert r.setpoint == 21.5
+        finally:
+            await coord.client.close()
+            await stove.stop()
+
+    run(scenario())
+
+
+def test_regulation_several_sensors_and_options():
+    async def scenario():
+        stove, coord, hass, ent = await setup_regulation(
+            room_sensors=["sensor.bath", "sensor.hall", "sensor.kitchen"],
+            room_weights={"sensor.hall": 3}, min_sensors=2, speed_max=80, ramp=60,
+            sensor_max_age=30)
+        r = coord.regulation
+        try:
+            hass.states.set("sensor.hall", 17.3)
+            await r.async_set_enabled(True)
+            # (18.3 + 3 x 17.3) / 4 = 17.55; gap 2.45 of 3 -> 40 + 40 x 0.817 = 72.7 -> 75
+            assert r.average == 17.55 and r.sensors_used == 2 and coord.data[121] == 75
+            assert ent["rooms_average_temperature"].extra_state_attributes["sensors_used"] == 2
+            hass.states.set("sensor.bath", 17.0, age_min=31)  # too old: 1 valid < 2
+            await r.async_cycle()
+            assert r.state == "sensor_missing" and stove.regs[11000] == 0
+        finally:
+            await coord.client.close()
+            await stove.stop()
+
+    run(scenario())
+
+
+def test_turbine_limits_from_the_stove():
+    async def scenario():
+        stove = FakeStove(proto.FRAMING_RTU_OVER_TCP)
+        seed(stove)
+        stove.regs[220], stove.regs[320] = 50, 90      # 221 / 321
+        await stove.start()
+        entry = make_entry(stove, proto.FRAMING_RTU_OVER_TCP)
+        coord = coordinator_mod.IwonaCoordinator(None, entry)
+        coord.config_entry = entry
+        try:
+            await coord.async_config_entry_first_refresh()
+            assert coord.turbine_speed_limits == (50, 90)
+            with pytest.raises(ValueError):
+                await coord.async_set_turbine_speed(40)
+            # invalid limits in the stove: safe default 40..100 %
+            stove.regs[220], stove.regs[320] = 0, 0
+            coord.limits.clear()
+            await coord._async_setup()
+            assert coord.turbine_speed_limits == (40, 100)
         finally:
             await coord.client.close()
             await stove.stop()

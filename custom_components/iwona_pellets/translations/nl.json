@@ -33,13 +33,34 @@
         "data": {
           "scan_interval": "Pollinginterval",
           "start_command": "Waarde die wordt geschreven om de kachel te starten",
-          "sync_clock": "Kachelklok instellen vanuit Home Assistant"
+          "sync_clock": "Kachelklok instellen vanuit Home Assistant",
+          "room_sensors": "Temperatuursensoren van de ruimtes",
+          "min_sensors": "Minimum aantal geldige sensoren",
+          "sensor_max_age": "Maximale leeftijd van een meting",
+          "max_gap": "Verschil voor de maximale snelheid",
+          "deadband": "Dode zone",
+          "speed_min": "Minimale snelheid",
+          "speed_max": "Maximale snelheid",
+          "ramp": "Maximale verandering per minuut"
         },
         "data_description": {
           "start_command": "1 = START (korte toetsdruk), 2 = START met lange toetsdruk. Probeer 2 als 1 de kachel niet aansteekt.",
-          "sync_clock": "Als datum/tijd van de kachel meer dan 2 minuten afwijkt (bijv. na een stroomuitval), wordt ze vanuit Home Assistant ingesteld (gecontroleerd bij elke poll, hooguit eenmaal per uur)."
+          "sync_clock": "Als datum/tijd van de kachel meer dan 2 minuten afwijkt (bijv. na een stroomuitval), wordt ze vanuit Home Assistant ingesteld (gecontroleerd bij elke poll, hooguit eenmaal per uur).",
+          "room_sensors": "Ruimtes die met warme lucht verwarmd worden. Kies daarna \"Ruimteregeling\" bij \"Warmeluchtverdeling\". Zonder sensor blijft de regeling onderbroken.",
+          "sensor_max_age": "Een oudere meting wordt genegeerd. Sommige sensoren sturen alleen een waarde als die verandert: houd minstens 120 min aan.",
+          "max_gap": "Verschil tussen het gewenste en het gemiddelde dat de maximale snelheid geeft (daaronder lineair).",
+          "deadband": "Zolang het gemiddelde binnen dit verschil van het gewenste blijft, verandert de snelheid niet.",
+          "speed_min": "De snelheid blijft ook binnen de grenzen van de kachel (standaard 40 tot 100 %): de verdeling stopt nooit."
         }
+      },
+      "weights": {
+        "title": "Gewicht van de sensoren",
+        "description": "Gewicht van elke sensor in het gemiddelde (1 = normaal, 2 = telt dubbel). Sensoren: {sensors}"
       }
+    },
+    "error": {
+      "speed_range": "De minimale snelheid moet lager zijn dan de maximale snelheid.",
+      "min_sensors": "Het minimum aantal sensoren is hoger dan het aantal gekozen sensoren."
     }
   },
   "selector": {
@@ -143,6 +164,22 @@
           "power_loss": "Stroomuitval / handmatig uit",
           "buffer_sensor": "Buffersensor"
         }
+      },
+      "rooms_average_temperature": {
+        "name": "Gemiddelde ruimtes"
+      },
+      "turbine_requested_speed": {
+        "name": "Gevraagde snelheid warmeluchtverdeling"
+      },
+      "turbine_regulation_state": {
+        "name": "Status ruimteregeling",
+        "state": {
+          "active": "Actief",
+          "sensor_missing": "Onderbroken: sensor ontbreekt of te oud",
+          "stove_off": "Onderbroken: kachel verwarmt niet",
+          "disabled": "Uit",
+          "modbus_error": "Onderbroken: communicatiefout"
+        }
       }
     },
     "binary_sensor": {
@@ -192,6 +229,12 @@
       },
       "target_room_temperature_night": {
         "name": "Gewenste kamertemperatuur (nacht)"
+      },
+      "turbine_manual_speed": {
+        "name": "Handmatige snelheid warmeluchtverdeling"
+      },
+      "rooms_target_temperature": {
+        "name": "Gewenst ruimtes"
       }
     },
     "select": {
@@ -219,6 +262,13 @@
           "pellet": "Pellets",
           "wood": "Hout",
           "wood_pellet": "Hout en pellets"
+        }
+      },
+      "turbine_regulation": {
+        "name": "Warmeluchtverdeling",
+        "state": {
+          "auto": "Automatisch",
+          "rooms": "Ruimteregeling"
         }
       }
     },

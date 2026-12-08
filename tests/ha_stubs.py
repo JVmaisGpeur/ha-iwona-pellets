@@ -45,6 +45,7 @@ class DataUpdateCoordinator(Generic[T]):
         self.update_interval = update_interval
         self.data = None
         self.refresh_requests = 0
+        self.last_update_success = True
 
     async def async_config_entry_first_refresh(self):
         await self._async_setup()
@@ -71,6 +72,24 @@ class ConfigEntry(Generic[T]):
 class CoordinatorEntity(Generic[T]):
     def __init__(self, coordinator):
         self.coordinator = coordinator
+        self.state_writes = 0
+        self.removers = []
+
+    async def async_added_to_hass(self):
+        pass
+
+    def async_write_ha_state(self):
+        self.state_writes += 1
+
+    def async_on_remove(self, fn):
+        self.removers.append(fn)
+
+
+class RestoreEntity:
+    last_state = None  # set by a test to simulate the state saved before a restart
+
+    async def async_get_last_state(self):
+        return self.last_state
 
 
 class ConfigFlow:
@@ -99,8 +118,9 @@ class OptionsFlow:
     def async_create_entry(self, *, data=None):
         return {"type": "create_entry", "data": data}
 
-    def async_show_form(self, *, step_id, data_schema=None):
-        return {"type": "form", "step_id": step_id}
+    def async_show_form(self, *, step_id, data_schema=None, errors=None, description_placeholders=None):
+        return {"type": "form", "step_id": step_id, "errors": errors or {},
+                "schema": data_schema, "placeholders": description_placeholders}
 
 
 class _Schema:
@@ -141,11 +161,12 @@ def install() -> None:
     _mod("homeassistant")
     _mod("homeassistant.config_entries", ConfigEntry=ConfigEntry,
          ConfigFlow=ConfigFlow, ConfigFlowResult=dict, OptionsFlow=OptionsFlow)
-    _mod("homeassistant.const", CONF_HOST="host", CONF_NAME="name", CONF_PORT="port",
+    _mod("homeassistant.const", EVENT_HOMEASSISTANT_STOP="homeassistant_stop", CONF_HOST="host", CONF_NAME="name", CONF_PORT="port",
          Platform=_str_enum("Platform", BINARY_SENSOR="binary_sensor", BUTTON="button",
                             NUMBER="number", SELECT="select", IMAGE="image", SENSOR="sensor", SWITCH="switch"),
          EntityCategory=_str_enum("EntityCategory", CONFIG="config", DIAGNOSTIC="diagnostic"))
     _mod("homeassistant.core", HomeAssistant=type("HomeAssistant", (), {}), callback=lambda f: f,
+         Event=type("Event", (), {}),
          ServiceCall=type("ServiceCall", (), {}), ServiceResponse=dict,
          SupportsResponse=_str_enum("SupportsResponse", ONLY="only", OPTIONAL="optional"))
     _HAError = type("HomeAssistantError", (Exception,), {})
@@ -178,7 +199,11 @@ def install() -> None:
     _mod("homeassistant.util.dt", now=lambda: __import__("datetime").datetime(2026, 11, 18, 12, 40, 5),
          utcnow=lambda: __import__("datetime").datetime.now(
         __import__("datetime").timezone.utc))
-    _mod("homeassistant.helpers.restore_state", RestoreEntity=type("RestoreEntity", (), {}))
+    _mod("homeassistant.helpers.restore_state", RestoreEntity=RestoreEntity)
+    _mod("homeassistant.helpers.entity_registry", async_get=lambda hass: hass.entity_registry)
+    _mod("homeassistant.components.persistent_notification",
+         async_create=lambda hass, message, title=None, notification_id=None:
+         hass.notifications.append((notification_id, title, message)))
     _mod("homeassistant.components.http", StaticPathConfig=_Any)
     _mod("homeassistant.components.frontend", add_extra_js_url=lambda hass, url: hass.js.append(url))
     _mod("homeassistant.components.switch", SwitchEntity=type("SwitchEntity", (), {}))
@@ -186,4 +211,4 @@ def install() -> None:
     _mod("homeassistant.components.select", SelectEntity=type("SelectEntity", (), {}))
     _mod("homeassistant.components.number", NumberEntity=type("NumberEntity", (), {}),
          NumberDeviceClass=_str_enum("NumberDeviceClass", TEMPERATURE="temperature"),
-         NumberMode=_str_enum("NumberMode", BOX="box"))
+         NumberMode=_str_enum("NumberMode", BOX="box", SLIDER="slider"))

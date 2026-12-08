@@ -33,13 +33,34 @@
         "data": {
           "scan_interval": "Polling interval",
           "start_command": "Value written to start the stove",
-          "sync_clock": "Set the stove clock from Home Assistant"
+          "sync_clock": "Set the stove clock from Home Assistant",
+          "room_sensors": "Room temperature sensors",
+          "min_sensors": "Minimum number of valid sensors",
+          "sensor_max_age": "Maximum age of a reading",
+          "max_gap": "Gap for the maximum speed",
+          "deadband": "Dead band",
+          "speed_min": "Minimum speed",
+          "speed_max": "Maximum speed",
+          "ramp": "Maximum change per minute"
         },
         "data_description": {
           "start_command": "1 = START (short key press), 2 = START with a long key press. Try 2 if 1 does not light the stove.",
-          "sync_clock": "If the stove date/time is off by more than 2 minutes (e.g. after a power cut), set it from Home Assistant (checked at each poll, at most once an hour)."
+          "sync_clock": "If the stove date/time is off by more than 2 minutes (e.g. after a power cut), set it from Home Assistant (checked at each poll, at most once an hour).",
+          "room_sensors": "Rooms to heat with the hot air. Then choose \"Rooms regulation\" in \"Hot-air distribution\". Without a sensor, the regulation stays suspended.",
+          "sensor_max_age": "An older reading is ignored. Some sensors only send a value when it changes: keep at least 120 min.",
+          "max_gap": "Gap between the rooms setpoint and the average that gives the maximum speed (linear below).",
+          "deadband": "While the average stays within this gap of the setpoint, the speed does not change.",
+          "speed_min": "The speed also stays within the stove limits (40 to 100 % by default): the distribution never stops."
         }
+      },
+      "weights": {
+        "title": "Sensor weights",
+        "description": "Weight of each sensor in the average (1 = normal, 2 = counts twice). Sensors: {sensors}"
       }
+    },
+    "error": {
+      "speed_range": "The minimum speed must be lower than the maximum speed.",
+      "min_sensors": "The minimum number of sensors is higher than the number of sensors chosen."
     }
   },
   "selector": {
@@ -143,6 +164,22 @@
           "power_loss": "Power loss / manual off",
           "buffer_sensor": "Buffer sensor"
         }
+      },
+      "rooms_average_temperature": {
+        "name": "Rooms average"
+      },
+      "turbine_requested_speed": {
+        "name": "Requested hot-air distribution speed"
+      },
+      "turbine_regulation_state": {
+        "name": "Rooms regulation state",
+        "state": {
+          "active": "Active",
+          "sensor_missing": "Suspended: sensor missing or too old",
+          "stove_off": "Suspended: stove not heating",
+          "disabled": "Off",
+          "modbus_error": "Suspended: communication error"
+        }
       }
     },
     "binary_sensor": {
@@ -192,6 +229,12 @@
       },
       "target_room_temperature_night": {
         "name": "Target room temperature (night)"
+      },
+      "turbine_manual_speed": {
+        "name": "Hot-air distribution manual speed"
+      },
+      "rooms_target_temperature": {
+        "name": "Rooms setpoint"
       }
     },
     "select": {
@@ -219,6 +262,13 @@
           "pellet": "Pellet",
           "wood": "Wood",
           "wood_pellet": "Wood and pellet"
+        }
+      },
+      "turbine_regulation": {
+        "name": "Hot-air distribution",
+        "state": {
+          "auto": "Automatic",
+          "rooms": "Rooms regulation"
         }
       }
     },

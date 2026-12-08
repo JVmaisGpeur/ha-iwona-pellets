@@ -33,13 +33,34 @@
         "data": {
           "scan_interval": "Intervallo di interrogazione",
           "start_command": "Valore scritto per avviare la stufa",
-          "sync_clock": "Imposta l'orologio della stufa da Home Assistant"
+          "sync_clock": "Imposta l'orologio della stufa da Home Assistant",
+          "room_sensors": "Sensori di temperatura delle stanze",
+          "min_sensors": "Numero minimo di sensori validi",
+          "sensor_max_age": "Età massima di una misura",
+          "max_gap": "Scarto per la velocità massima",
+          "deadband": "Zona morta",
+          "speed_min": "Velocità minima",
+          "speed_max": "Velocità massima",
+          "ramp": "Variazione massima al minuto"
         },
         "data_description": {
           "start_command": "1 = START (pressione breve), 2 = START con pressione lunga. Prova 2 se 1 non accende la stufa.",
-          "sync_clock": "Se data/ora della stufa differiscono di oltre 2 minuti (ad es. dopo un'interruzione di corrente), vengono impostate da Home Assistant (controllo a ogni interrogazione, al massimo una volta all'ora)."
+          "sync_clock": "Se data/ora della stufa differiscono di oltre 2 minuti (ad es. dopo un'interruzione di corrente), vengono impostate da Home Assistant (controllo a ogni interrogazione, al massimo una volta all'ora).",
+          "room_sensors": "Stanze da riscaldare con l'aria calda. Poi scegliere «Regolazione stanze» in «Distribuzione aria calda». Senza sensore la regolazione resta sospesa.",
+          "sensor_max_age": "Una misura più vecchia viene ignorata. Alcuni sensori inviano un valore solo quando cambia: mantenere almeno 120 min.",
+          "max_gap": "Scarto tra l'impostata e la media che dà la velocità massima (lineare al di sotto).",
+          "deadband": "Finché la media resta entro questo scarto dall'impostata, la velocità non cambia.",
+          "speed_min": "La velocità resta anche nei limiti della stufa (da 40 a 100 % di default): la distribuzione non si ferma mai."
         }
+      },
+      "weights": {
+        "title": "Peso dei sensori",
+        "description": "Peso di ogni sensore nella media (1 = normale, 2 = conta doppio). Sensori: {sensors}"
       }
+    },
+    "error": {
+      "speed_range": "La velocità minima deve essere inferiore alla velocità massima.",
+      "min_sensors": "Il numero minimo di sensori supera il numero di sensori scelti."
     }
   },
   "selector": {
@@ -143,6 +164,22 @@
           "power_loss": "Mancanza di corrente / spegnimento manuale",
           "buffer_sensor": "Sonda puffer"
         }
+      },
+      "rooms_average_temperature": {
+        "name": "Media stanze"
+      },
+      "turbine_requested_speed": {
+        "name": "Velocità richiesta distribuzione aria calda"
+      },
+      "turbine_regulation_state": {
+        "name": "Stato regolazione stanze",
+        "state": {
+          "active": "Attiva",
+          "sensor_missing": "Sospesa: sensore mancante o troppo vecchio",
+          "stove_off": "Sospesa: stufa non in riscaldamento",
+          "disabled": "Disattivata",
+          "modbus_error": "Sospesa: errore di comunicazione"
+        }
       }
     },
     "binary_sensor": {
@@ -192,6 +229,12 @@
       },
       "target_room_temperature_night": {
         "name": "Temperatura ambiente impostata (notte)"
+      },
+      "turbine_manual_speed": {
+        "name": "Velocità manuale distribuzione aria calda"
+      },
+      "rooms_target_temperature": {
+        "name": "Impostata stanze"
       }
     },
     "select": {
@@ -219,6 +262,13 @@
           "pellet": "Pellet",
           "wood": "Legna",
           "wood_pellet": "Legna e pellet"
+        }
+      },
+      "turbine_regulation": {
+        "name": "Distribuzione aria calda",
+        "state": {
+          "auto": "Automatico",
+          "rooms": "Regolazione stanze"
         }
       }
     },

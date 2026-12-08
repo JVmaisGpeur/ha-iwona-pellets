@@ -33,13 +33,34 @@
         "data": {
           "scan_interval": "Intervalo de consulta",
           "start_command": "Valor escrito para arrancar la estufa",
-          "sync_clock": "Ajustar el reloj de la estufa desde Home Assistant"
+          "sync_clock": "Ajustar el reloj de la estufa desde Home Assistant",
+          "room_sensors": "Sensores de temperatura de las estancias",
+          "min_sensors": "Número mínimo de sensores válidos",
+          "sensor_max_age": "Antigüedad máxima de una medida",
+          "max_gap": "Diferencia para la velocidad máxima",
+          "deadband": "Zona muerta",
+          "speed_min": "Velocidad mínima",
+          "speed_max": "Velocidad máxima",
+          "ramp": "Variación máxima por minuto"
         },
         "data_description": {
           "start_command": "1 = START (pulsación corta), 2 = START con pulsación larga. Pruebe 2 si 1 no enciende la estufa.",
-          "sync_clock": "Si la fecha/hora de la estufa difiere en más de 2 minutos (p. ej. tras un corte de corriente), se ajusta desde Home Assistant (se comprueba en cada consulta, como máximo una vez por hora)."
+          "sync_clock": "Si la fecha/hora de la estufa difiere en más de 2 minutos (p. ej. tras un corte de corriente), se ajusta desde Home Assistant (se comprueba en cada consulta, como máximo una vez por hora).",
+          "room_sensors": "Estancias que se calientan con el aire caliente. Después elija «Regulación por estancias» en «Distribución de aire caliente». Sin sensor, la regulación queda suspendida.",
+          "sensor_max_age": "Una medida más antigua se ignora. Algunos sensores solo envían un valor cuando cambia: mantenga al menos 120 min.",
+          "max_gap": "Diferencia entre la consigna y la media que da la velocidad máxima (lineal por debajo).",
+          "deadband": "Mientras la media quede dentro de esta diferencia respecto a la consigna, la velocidad no cambia.",
+          "speed_min": "La velocidad también se mantiene dentro de los límites de la estufa (40 a 100 % por defecto): la distribución nunca se detiene."
         }
+      },
+      "weights": {
+        "title": "Peso de los sensores",
+        "description": "Peso de cada sensor en la media (1 = normal, 2 = cuenta doble). Sensores: {sensors}"
       }
+    },
+    "error": {
+      "speed_range": "La velocidad mínima debe ser inferior a la velocidad máxima.",
+      "min_sensors": "El número mínimo de sensores supera el número de sensores elegidos."
     }
   },
   "selector": {
@@ -143,6 +164,22 @@
           "power_loss": "Corte de corriente / apagado manual",
           "buffer_sensor": "Sonda del depósito"
         }
+      },
+      "rooms_average_temperature": {
+        "name": "Media estancias"
+      },
+      "turbine_requested_speed": {
+        "name": "Velocidad solicitada distribución de aire caliente"
+      },
+      "turbine_regulation_state": {
+        "name": "Estado de la regulación por estancias",
+        "state": {
+          "active": "Activa",
+          "sensor_missing": "Suspendida: sensor ausente o demasiado antiguo",
+          "stove_off": "Suspendida: la estufa no calienta",
+          "disabled": "Desactivada",
+          "modbus_error": "Suspendida: error de comunicación"
+        }
       }
     },
     "binary_sensor": {
@@ -192,6 +229,12 @@
       },
       "target_room_temperature_night": {
         "name": "Temperatura ambiente objetivo (noche)"
+      },
+      "turbine_manual_speed": {
+        "name": "Velocidad manual de distribución de aire caliente"
+      },
+      "rooms_target_temperature": {
+        "name": "Consigna estancias"
       }
     },
     "select": {
@@ -219,6 +262,13 @@
           "pellet": "Pellet",
           "wood": "Leña",
           "wood_pellet": "Leña y pellet"
+        }
+      },
+      "turbine_regulation": {
+        "name": "Distribución de aire caliente",
+        "state": {
+          "auto": "Automático",
+          "rooms": "Regulación por estancias"
         }
       }
     },

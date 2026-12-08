@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from conftest import load
 
 reg = load("registers")
@@ -92,8 +94,23 @@ def test_translations_have_the_same_keys():
             out |= keys(value, path) if isinstance(value, dict) else {path}
         return out
 
-    reference = keys(json.loads((folder / "en.json").read_text()))
+    reference = keys(json.loads((folder / "en.json").read_text(encoding="utf-8")))
     files = sorted(folder.glob("*.json"))
     assert {f.stem for f in files} >= {"en", "fr", "de", "es", "it", "nl", "pl"}
     for f in files:
-        assert keys(json.loads(f.read_text())) == reference, f.name
+        assert keys(json.loads(f.read_text(encoding="utf-8"))) == reference, f.name
+
+
+def test_turbine_speed_value():
+    v = reg.turbine_speed_value
+    assert v(40, (40, 100)) == 40
+    assert v(62, (40, 100)) == 60
+    assert v(63, (40, 100)) == 65
+    assert v(100, (40, 100)) == 100
+    for bad in (35, 37, 103, 0):
+        with pytest.raises(ValueError):
+            v(bad, (40, 100))
+    with pytest.raises(ValueError):
+        v(95, (40, 90))
+    assert reg.TURBINE_MODES == {0: "auto", 2: "manual"}
+    assert 121 not in reg.WRITABLE_REGISTERS and 11001 not in reg.WRITABLE_REGISTERS

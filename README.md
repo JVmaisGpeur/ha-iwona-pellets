@@ -4,7 +4,7 @@ Intégration personnalisée pour les poêles/cheminées **Iwona Pellets** équip
 
 > Projet communautaire non officiel, sans lien avec Iwona Pellets ni P.W. KEY. Utilisation à vos risques : un poêle est un appareil de chauffage. Lisez la section [Sécurité](#sécurité).
 
-> **Statut (v0.12.1)** : testée sur un poêle réel (RK-2014KH, firmware C407) : lecture des états, marche/arrêt, consignes, combustible, écran et touches virtuelles. Les retours de test sont les bienvenus.
+> **Statut (v0.13.0)** : testée sur un poêle réel (RK-2014KH, firmware C407) : lecture des états, marche/arrêt, consignes, combustible, écran et touches virtuelles. La régulation pièces de la distribution d'air chaud est nouvelle (mode manuel et vitesse vérifiés sur le poêle, régulation essayée sous forme d'automatisation) : les retours de test sont les bienvenus.
 
 <p align="center">
   <img src="docs/apercu-carte.png" alt="Carte Cheminée en fonctionnement" width="300">
@@ -18,11 +18,11 @@ Intégration personnalisée pour les poêles/cheminées **Iwona Pellets** équip
 
 | Type | Entités |
 |---|---|
-| Capteurs | température chaudière, fumées, ambiante ; état du poêle (allumage, puissance maximale, extinction…) ; puissance des ventilateurs ; durée de fonctionnement du brûleur ; nombre d'allumages |
+| Capteurs | température chaudière, fumées, ambiante ; état du poêle (allumage, puissance maximale, extinction…) ; puissance des ventilateurs ; durée de fonctionnement du brûleur ; nombre d'allumages ; diagnostics de la régulation pièces (moyenne des pièces, vitesse demandée, état) |
 | Capteurs binaires | flamme, défaut (avec la liste des erreurs en attribut), sorties (vis, allumeur) |
 | Interrupteur | **Start/Stop** du poêle |
-| Nombres | consigne chaudière, consignes d'ambiance jour et nuit (bornes lues dans le contrôleur) |
-| Sélecteurs | mode de programme (jour, nuit, arrêt, programmes 1 à 3) ; **mode de combustible** (pellet / bois / bois et pellet, désactivé par défaut, voir plus bas) |
+| Nombres | consigne chaudière, consignes d'ambiance jour et nuit (bornes lues dans le contrôleur) ; **consigne pièces** de la distribution d'air chaud ; vitesse manuelle (diagnostic, désactivée par défaut) |
+| Sélecteurs | mode de programme (jour, nuit, arrêt, programmes 1 à 3) ; **mode de combustible** (pellet / bois / bois et pellet, désactivé par défaut, voir plus bas) ; **distribution d'air chaud** (Automatique / Régulation pièces, voir plus bas) |
 | Boutons | effacer les erreurs, synchroniser l'horloge, touches virtuelles Menu/OK/+/− (désactivées par défaut) |
 | Image | **Écran** du contrôleur (désactivée par défaut, voir plus bas) |
 
@@ -81,10 +81,11 @@ Options (roue dentée de l'intégration) :
 
 - **Intervalle d'interrogation** : 15 s par défaut (5 à 300 s).
 - **Valeur écrite pour démarrer** : `1` (appui court, par défaut) ou `2` (appui long). C'est la valeur envoyée quand on met l'interrupteur *Start/Stop* sur marche. Sur le poêle testé, les deux valeurs donnent le même résultat (voir *Limites connues*).
+- **Régulation pièces de la distribution d'air chaud** : capteurs de température des pièces, puis nombre minimum de capteurs valides (1), âge maximum d'une mesure (120 min), écart pour la vitesse maximale (3 °C), zone morte (0,5 °C), vitesses minimale et maximale (40 et 100 %), variation maximale par minute (10 %). Avec plusieurs capteurs, une seconde page permet de donner un poids à chacun. Voir *Distribution d'air chaud*.
 
 ## Sécurité
 
-- L'intégration n'écrit que dans les registres de **réglages de base** (100 à 123) : marche/arrêt, consignes, mode de programme, mode saisonnier, effacement des erreurs, date et heure. Les seules exceptions sont le registre 10102 (mode de combustible) et le clavier virtuel 41512 (touches Menu/OK/+/−), dont les entités sont désactivées par défaut, avec les garde-fous décrits plus bas. Tout autre réglage installateur (au-delà du registre 123) est refusé par le code.
+- L'intégration n'écrit que dans les registres de **réglages de base** (100 à 123) : marche/arrêt, consignes, mode de programme, mode saisonnier, effacement des erreurs, date et heure. Les seules exceptions sont le registre 10102 (mode de combustible), les registres 11001 et 121 (mode et vitesse manuelle de la distribution d'air chaud, écrits par la régulation pièces) et le clavier virtuel 41512 (touches Menu/OK/+/−), avec les garde-fous décrits plus bas. Tout autre réglage installateur (au-delà du registre 123) est refusé par le code.
 - Le contrôleur **ignore silencieusement** une écriture refusée (valeur hors limites, niveau d'accès trop bas) : l'intégration affiche alors une erreur « le contrôleur n'a pas acquitté l'écriture ».
 - Le défaut « perte d'alimentation » du contrôleur inclut l'arrêt manuel : il apparaît dans la liste des erreurs, mais ne déclenche pas à lui seul le capteur *Défaut*.
 - Testez la marche/arrêt poêle froid et sous surveillance avant de bâtir des automatisations. Ne comptez jamais sur cette intégration pour une fonction de sécurité.
@@ -106,6 +107,33 @@ L'entité **Mode de combustible** (liste déroulante) le lit en permanence. Elle
 
 Le contrôleur annonce pour ce réglage une plage de 1 à 2 alors qu'il vaut 0 en mode pellet : l'écriture de « pellet » pourrait donc être refusée sur certains contrôleurs. Les retours sont les bienvenus.
 
+## Distribution d'air chaud
+
+En mode Automatique, le poêle règle la distribution d'air chaud (capteur « Puissance ventilateur de soufflage », registre 17) d'après la température de son habillage : les pièces desservies peuvent rester froides alors que le salon est trop chaud. La **régulation pièces** la règle plutôt d'après la température d'autres pièces.
+
+1. Options de l'intégration : choisissez un ou plusieurs **capteurs de température des pièces** (salle de bain, couloir…).
+2. Sélecteur **Distribution d'air chaud** : **Régulation pièces** (ou dans la carte, tuile « Soufflage air chaud »).
+3. Réglez la **Consigne pièces** (20 °C par défaut, de 5 à 30 °C par pas de 0,5).
+
+Toutes les minutes, l'intégration calcule la moyenne des pièces (pondérée si vous avez donné des poids) et l'écart avec la consigne :
+
+- moyenne à moins de 0,5 °C de la consigne (zone morte) : la vitesse ne change pas ;
+- pièces plus chaudes que la consigne : vitesse minimale (40 %) ;
+- pièces froides de 3 °C ou plus : vitesse maximale (100 %) ; entre les deux, proportionnel ;
+- la vitesse varie au plus de 10 % par minute, par pas de 5 %, et toujours dans les limites lues dans le poêle (221/321, 40 à 100 %) : la distribution ne s'arrête jamais.
+
+Le poêle passe alors en mode manuel (réglage 10.01, registre 11001) avec la vitesse calculée (registre 121). Il reprend la main (mode Auto) dès que :
+
+- le poêle n'est pas en chauffe (arrêt, allumage, extinction, nettoyage…) ;
+- il y a moins de capteurs valides que le minimum (capteur indisponible ou sans nouvelle valeur depuis 120 min) ;
+- vous choisissez **Automatique**, l'intégration est rechargée ou Home Assistant s'arrête.
+
+La régulation reprend toute seule quand les conditions reviennent. Si le poêle **ne confirme pas** une écriture (relecture différente ou écriture ignorée), la régulation repasse sur **Automatique** et une notification l'indique. En cas d'erreur de communication, elle est suspendue et réessaie à la minute suivante. Au démarrage de Home Assistant, un mode manuel laissé sans régulation active est remis en Auto ; le choix « Régulation pièces » et la consigne sont conservés après un redémarrage.
+
+Les capteurs de diagnostic **Moyenne pièces**, **Vitesse demandée distribution d'air chaud** et **État de la régulation pièces** (active, suspendue : capteur manquant / poêle pas en chauffe / erreur de communication, désactivée) montrent ce qu'elle fait. L'entité **Vitesse manuelle distribution d'air chaud** (désactivée par défaut) reste disponible pour le diagnostic : en régulation, sa valeur est réécrite à chaque minute.
+
+Ce n'est pas un thermostat : la régulation ne change ni la puissance de chauffe ni la consigne du poêle, seulement la répartition de l'air chaud. Le mode Thermostat du poêle n'est pas proposé.
+
 ### Souffle / Ajouter du bois : non disponible
 
 La fonction **Souffle / Ajouter du bois** (réglage 1.13 de l'afficheur, registre 10113) a été identifiée, mais le contrôleur **ignore toute écriture Modbus** sur ce registre, même en niveau d'accès SERVICE et menu ouvert. Il n'y a donc pas de bouton : la fonction reste utilisable depuis l'afficheur du poêle. Pendant qu'elle est active, l'état du poêle passe à *Ajout de bois (soufflage)*.
@@ -120,9 +148,9 @@ Quatre boutons (**Touche Menu, OK, +, −**, désactivés par défaut) envoient 
 
 ## Carte animée « Cheminée » et fond d'écran
 
-L'intégration embarque une carte Lovelace **`custom:iwona-stove-card`**, chargée automatiquement (aucune ressource à ajouter). Elle est construite uniquement avec les entités déjà fournies par l'intégration, donc **sans lecture de registre supplémentaire** : état du poêle, flamme animée (hauteur selon la température des fumées, de 20 à 300 °C ; une seule flamme centrale en mode pellet, toutes les flammes en mode bois et bois/pellet), ventilateurs qui tournent selon leur puissance, températures chaudière / fumées / ambiance, sorties (vis, allumeur), consigne d'ambiance avec − / +, Start/Stop, sélecteurs de programme et de combustible, bulle de défaut avec bouton « Effacer le défaut », résistance d'allumage qui rougeoie sous le foyer. Les entités sont détectées toutes seules ; au besoin, `entities: {room_temperature: sensor.xxx}` les remplace.
+L'intégration embarque une carte Lovelace **`custom:iwona-stove-card`**, chargée automatiquement (aucune ressource à ajouter). Elle est construite uniquement avec les entités déjà fournies par l'intégration, donc **sans lecture de registre supplémentaire** : état du poêle, flamme animée (hauteur selon la température des fumées, de 20 à 300 °C ; une seule flamme centrale en mode pellet, toutes les flammes en mode bois et bois/pellet), ventilateurs qui tournent selon leur puissance, températures chaudière / fumées / ambiance, sorties (vis, allumeur), consigne d'ambiance du salon avec − / +, Start/Stop, sélecteurs de programme et de combustible, choix *Automatique / Régulation pièces* dans la tuile « Soufflage air chaud » (avec la consigne pièces en − / + et la moyenne des pièces), position du clapet d'air frais (flèche sur le tiroir à cendres, remplie selon l'ouverture, si le capteur *Position du clapet* est activé), bulle de défaut avec bouton « Effacer le défaut », résistance d'allumage qui rougeoie sous le foyer. Les entités sont détectées toutes seules ; au besoin, `entities: {room_temperature: sensor.xxx}` les remplace.
 
-La carte prend la photo de la cheminée comme fond, avec les mesures et les commandes posées dessus ; la vitre du foyer est **remplacée par l'animation** (flamme proportionnelle à la puissance, vitre sombre à l'arrêt). Option `image:` pour utiliser une autre photo (le foyer est calé sur celle fournie). La photo est servie par l'intégration à l'adresse `/iwona_pellets/stove.jpg` et sert de fond au tableau de bord : voir [`dashboard_cheminee.yaml`](dashboard_cheminee.yaml) (vue de type *panel* avec `background`). Après une mise à jour de la carte, rechargez la page en vidant le cache (Ctrl+F5).
+La carte prend la photo de la cheminée comme fond, avec les mesures et les commandes posées dessus ; la vitre du foyer est **remplacée par l'animation** (flamme proportionnelle à la puissance, vitre sombre à l'arrêt). La photo fait partie de la carte et ne peut pas être remplacée : le foyer, les flammes et les autres éléments sont calés dessus. La photo est servie par l'intégration à l'adresse `/iwona_pellets/stove.jpg` et sert de fond au tableau de bord : voir [`dashboard_cheminee.yaml`](dashboard_cheminee.yaml) (vue de type *panel* avec `background`). Après une mise à jour de la carte, rechargez la page en vidant le cache (Ctrl+F5).
 
 ### Mise à l'heure automatique
 
@@ -155,7 +183,7 @@ La table des registres provient de la documentation du constructeur, qui n'est *
 
 ## English summary
 
-Local Home Assistant integration for Iwona Pellets stoves with the P.W. KEY RK-2014K/KW controller, over its RS485 Modbus port using an RS485-to-WiFi/Ethernet converter (e.g. Elfin EW11). Provides temperatures, process state, flame, errors, start/stop, setpoints and program mode. Modbus RTU over TCP (transparent mode) or Modbus TCP gateway mode. Only basic settings (registers 100–123) are written, plus the fuel mode (setting 10102), disabled by default and with safety checks. An optional image entity shows the controller's LCD. Install through HACS as a custom repository or copy `custom_components/iwona_pellets`. This is an unofficial project, use at your own risk.
+Local Home Assistant integration for Iwona Pellets stoves with the P.W. KEY RK-2014K/KW controller, over its RS485 Modbus port using an RS485-to-WiFi/Ethernet converter (e.g. Elfin EW11). Provides temperatures, process state, flame, errors, start/stop, setpoints and program mode. Modbus RTU over TCP (transparent mode) or Modbus TCP gateway mode. Only basic settings (registers 100–123) are written, plus the fuel mode (setting 10102, disabled by default) and the hot-air distribution mode and manual speed (11001, 121), used by the optional rooms regulation that drives the hot-air fan from room temperature sensors, with read-back and automatic fall-back to the stove's auto mode. An optional image entity shows the controller's LCD. Install through HACS as a custom repository or copy `custom_components/iwona_pellets`. This is an unofficial project, use at your own risk.
 
 ## Licence
 

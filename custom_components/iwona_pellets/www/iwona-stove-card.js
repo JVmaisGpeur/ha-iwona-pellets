@@ -3,19 +3,19 @@
  * Entities are discovered automatically from the integration; override with
  *   entities: { room_temperature: sensor.xxx, ... }  (keys = translation keys). */
 const TXT = {
-  fr: { stop: "Arrêt", room: "Ambiance", target: "Consigne", boiler: "Habillage", exhaust: "Fumées",
+  fr: { stop: "Arrêt", room: "Ambiance", target: "Consigne salon", rooms: "Pièces", avg: "moy.", jacket: "selon l'habillage", air: "Air frais", boiler: "Habillage", exhaust: "Fumées",
         blow: "Soufflage Air Chaud", extract: "Extraction", start: "Marche/Arrêt",
         hours: "h de marche", ignitions: "allumages", fault: "Défaut", clear: "Effacer le défaut", askOn: "Voulez-vous mettre le poêle en marche ?", askOff: "Voulez-vous arrêter le poêle ?", yes: "OUI", no: "NON", prog: "Programme", fuel: "Combustible",
         none: "Poêle introuvable" },
-  en: { stop: "Stopped", room: "Room", target: "Setpoint", boiler: "Boiler", exhaust: "Exhaust",
+  en: { stop: "Stopped", room: "Room", target: "Living room setpoint", rooms: "Rooms", avg: "avg.", jacket: "from the boiler jacket", air: "Fresh air", boiler: "Boiler", exhaust: "Exhaust",
         blow: "Blower", extract: "Extractor", start: "Start/Stop",
         hours: "h running", ignitions: "ignitions", fault: "Fault", clear: "Clear fault", askOn: "Start the stove?", askOff: "Stop the stove?", yes: "YES", no: "NO", prog: "Program", fuel: "Fuel",
         none: "Stove not found" },
-  de: { stop: "Aus", room: "Raum", target: "Soll", boiler: "Kessel", exhaust: "Abgas", blow: "Gebläse", extract: "Abzug", start: "Start/Stopp", hours: "h Betrieb", ignitions: "Zündungen", fault: "Störung", clear: "Störung quittieren", askOn: "Ofen starten?", askOff: "Ofen stoppen?", yes: "JA", no: "NEIN", prog: "Programm", fuel: "Brennstoff", none: "Ofen nicht gefunden" },
-  es: { stop: "Parada", room: "Ambiente", target: "Consigna", boiler: "Caldera", exhaust: "Humos", blow: "Soplado", extract: "Extracción", start: "Marcha/Paro", hours: "h de uso", ignitions: "encendidos", fault: "Fallo", clear: "Borrar el fallo", askOn: "¿Encender la estufa?", askOff: "¿Apagar la estufa?", yes: "SÍ", no: "NO", prog: "Programa", fuel: "Combustible", none: "Estufa no encontrada" },
-  it: { stop: "Spento", room: "Ambiente", target: "Impostata", boiler: "Caldaia", exhaust: "Fumi", blow: "Insufflaggio", extract: "Estrazione", start: "Avvio/Arresto", hours: "h di funzionamento", ignitions: "accensioni", fault: "Guasto", clear: "Cancella il guasto", askOn: "Avviare la stufa?", askOff: "Spegnere la stufa?", yes: "SÌ", no: "NO", prog: "Programma", fuel: "Combustibile", none: "Stufa non trovata" },
-  nl: { stop: "Gestopt", room: "Kamer", target: "Gewenst", boiler: "Ketel", exhaust: "Rookgas", blow: "Blazer", extract: "Afzuiging", start: "Start/Stop", hours: "u in bedrijf", ignitions: "ontstekingen", fault: "Storing", clear: "Storing wissen", askOn: "Kachel starten?", askOff: "Kachel stoppen?", yes: "JA", no: "NEE", prog: "Programma", fuel: "Brandstof", none: "Kachel niet gevonden" },
-  pl: { stop: "Zatrzymany", room: "Pokój", target: "Zadana", boiler: "Kocioł", exhaust: "Spaliny", blow: "Nadmuch", extract: "Wyciąg", start: "Start/Stop", hours: "h pracy", ignitions: "zapłonów", fault: "Usterka", clear: "Skasuj usterkę", askOn: "Uruchomić piec?", askOff: "Zatrzymać piec?", yes: "TAK", no: "NIE", prog: "Program", fuel: "Paliwo", none: "Nie znaleziono pieca" },
+  de: { stop: "Aus", room: "Raum", target: "Soll Wohnzimmer", rooms: "Räume", avg: "Mittel", jacket: "nach Kesseltemperatur", air: "Frischluft", boiler: "Kessel", exhaust: "Abgas", blow: "Gebläse", extract: "Abzug", start: "Start/Stopp", hours: "h Betrieb", ignitions: "Zündungen", fault: "Störung", clear: "Störung quittieren", askOn: "Ofen starten?", askOff: "Ofen stoppen?", yes: "JA", no: "NEIN", prog: "Programm", fuel: "Brennstoff", none: "Ofen nicht gefunden" },
+  es: { stop: "Parada", room: "Ambiente", target: "Consigna salón", rooms: "Estancias", avg: "media", jacket: "según la caldera", air: "Aire fresco", boiler: "Caldera", exhaust: "Humos", blow: "Soplado", extract: "Extracción", start: "Marcha/Paro", hours: "h de uso", ignitions: "encendidos", fault: "Fallo", clear: "Borrar el fallo", askOn: "¿Encender la estufa?", askOff: "¿Apagar la estufa?", yes: "SÍ", no: "NO", prog: "Programa", fuel: "Combustible", none: "Estufa no encontrada" },
+  it: { stop: "Spento", room: "Ambiente", target: "Impostata soggiorno", rooms: "Stanze", avg: "media", jacket: "secondo la caldaia", air: "Aria fresca", boiler: "Caldaia", exhaust: "Fumi", blow: "Insufflaggio", extract: "Estrazione", start: "Avvio/Arresto", hours: "h di funzionamento", ignitions: "accensioni", fault: "Guasto", clear: "Cancella il guasto", askOn: "Avviare la stufa?", askOff: "Spegnere la stufa?", yes: "SÌ", no: "NO", prog: "Programma", fuel: "Combustibile", none: "Stufa non trovata" },
+  nl: { stop: "Gestopt", room: "Kamer", target: "Gewenst woonkamer", rooms: "Ruimtes", avg: "gem.", jacket: "volgens de ketel", air: "Verse lucht", boiler: "Ketel", exhaust: "Rookgas", blow: "Blazer", extract: "Afzuiging", start: "Start/Stop", hours: "u in bedrijf", ignitions: "ontstekingen", fault: "Storing", clear: "Storing wissen", askOn: "Kachel starten?", askOff: "Kachel stoppen?", yes: "JA", no: "NEE", prog: "Programma", fuel: "Brandstof", none: "Kachel niet gevonden" },
+  pl: { stop: "Zatrzymany", room: "Pokój", target: "Zadana salon", rooms: "Pomieszczenia", avg: "śr.", jacket: "wg temperatury kotła", air: "Świeże powietrze", boiler: "Kocioł", exhaust: "Spaliny", blow: "Nadmuch", extract: "Wyciąg", start: "Start/Stop", hours: "h pracy", ignitions: "zapłonów", fault: "Usterka", clear: "Skasuj usterkę", askOn: "Uruchomić piec?", askOff: "Zatrzymać piec?", yes: "TAK", no: "NIE", prog: "Program", fuel: "Paliwo", none: "Nie znaleziono pieca" },
 };
 const ERRS = { fr: { boiler_sensor: "Sonde chaudière", feeder_sensor: "Sonde vis", exhaust_sensor: "Sonde fumées", stb_protection: "Protection STB",
   safety_input: "Entrée de sécurité", capacitive_unjamming: "Débourrage en cours", capacitive_critical: "Capteur capacitif (critique)", boiler_overheat: "Surchauffe chaudière",
@@ -144,6 +144,17 @@ ha-card { background:#222; color:#f4efe9; border-radius: 24px; padding:18px; ove
 .flame svg { width:100%; height:100%; display:block; }
 .grate { position:absolute; left:3%; right:3%; bottom:5cqh; height:7cqh; border-radius:3px; background:repeating-linear-gradient(90deg,#aaa 0 3cqw,#555 3cqw 4.5cqw); opacity:.9; }
 .embers { position:absolute; left:6%; right:6%; bottom:11cqh; height:6cqh; border-radius:50%; background: radial-gradient(#ff7a2a, transparent 70%); opacity: var(--k,0); }
+.hot { display:flex; flex-direction:column; align-items:flex-end; gap:1cqw; margin-top:-1cqw; }
+.hot select { appearance:none; -webkit-appearance:none; font:inherit; font-size:2.2cqw; padding:.7cqw 3.8cqw .7cqw 1.8cqw; border-radius:99px; border:1px solid rgba(40,35,30,.35);
+  color:#2b2926; cursor:pointer; max-width:27cqw;
+  background: rgba(255,255,255,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%232b2926' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 1.4cqw center / 1.6cqw; }
+.hot .pmrow { display:flex; align-items:center; gap:1.2cqw; font-size:2.6cqw; font-weight:600; white-space:nowrap; }
+.hot .pm { width:5.6cqw; height:5.6cqw; font-size:3.2cqw; }
+.hot .sub { font-size:2cqw; opacity:.7; white-space:nowrap; }
+.air { position:absolute; left:34.5%; width:31%; top:83.6%; height:7.6%; display:flex; align-items:center; justify-content:center; gap:1.6cqw;
+  color:#2b2926; font-size:2.5cqw; font-weight:600; pointer-events:none; }
+.air svg { height:78%; width:auto; flex:none; overflow:visible; }
+.air path { stroke:#2a6fc0; stroke-width:1.4; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
 .missing { padding:20px; text-align:center; opacity:.8; }
 @keyframes alertin { from { transform:translateY(100%); opacity:0; } to { transform:none; opacity:1; } }
 @keyframes hot { from { opacity:.75; } to { opacity:1; } }
@@ -184,6 +195,8 @@ ha-card { background:#222; color:#f4efe9; border-radius: 24px; padding:18px; ove
       sw: m("switch", "stove"), clear: m("button", "clear_errors"),
       tRoom: m("number", "target_room_temperature_day"), tBoiler: m("number", "target_boiler_temperature"),
       prog: m("select", "program_mode"), fuel: m("select", "fuel_mode"),
+      reg: m("select", "turbine_regulation"), tRooms: m("number", "rooms_target_temperature"),
+      avg: m("sensor", "rooms_average_temperature"), air: m("sensor", "throttle_position"),
     };
     const proc = this._st(id.proc);
     if (!proc) { this._html = null; this._c.innerHTML = `<div class="missing">${this._t("none")}</div>`; return; }
@@ -222,11 +235,27 @@ ha-card { background:#222; color:#f4efe9; border-radius: 24px; padding:18px; ove
       const o = Math.min(1, Math.max(0, (k - th) / .2));
       return `<div class="flame" style="left:${x}%;margin-left:-4.6cqw;--s:${sz};--t:${t}s;--d:${d}s;opacity:${o}"><svg viewBox="0 0 46 100" preserveAspectRatio="none"><path d="M23 0C36 28 46 48 40 80C36 100 10 100 6 80C0 48 14 28 23 0Z" fill="url(#fg)"/></svg></div>`;
     }).join("");
+    // hot-air distribution: automatic (stove) or rooms regulation, in the blower tile
+    const regS = this._st(id.reg);
+    const tRm = this._num(id.tRooms), avg = this._num(id.avg);
+    let hot = "";
+    if (regS && regS.state !== "unavailable") {
+      hot = `<div class="hot">${sel(id.reg, "").replace(/^<label>|<\/label>$/g, "")}`;
+      if (regS.state === "rooms" && tRm != null) {
+        hot += `<div class="pmrow"><button class="pm" data-a="step" data-id="${id.tRooms}" data-v="${tRm - 0.5}">−</button><span>${this._t("rooms")} ${fx(tRm, 1)}°</span><button class="pm" data-a="step" data-id="${id.tRooms}" data-v="${tRm + 0.5}">+</button></div>`;
+        if (avg != null) hot += `<div class="sub">${this._t("avg")} ${fx(avg, 1)}°</div>`;
+      } else if (regS.state !== "rooms") hot += `<div class="sub">${this._t("jacket")}</div>`;
+      hot += `</div>`;
+    }
+    // fresh-air damper (register 31): one arrow on the ash drawer, filled from the bottom
+    const airV = this._num(id.air);
+    const airP = airV == null ? null : Math.min(100, Math.max(0, airV));
+    const air = airP == null ? "" : `<div class="air"><svg viewBox="0 0 20 40"><defs><linearGradient id="airg" x1="0" y1="1" x2="0" y2="0"><stop offset="${airP / 100}" stop-color="#3d8ee8"/><stop offset="${airP / 100}" stop-color="rgba(255,255,255,.35)"/></linearGradient></defs><path d="M10 1L19 14H13.5V39H6.5V14H1Z" fill="url(#airg)"/></svg><span>${this._t("air")} ${Math.round(airP)} %</span></div>`;
     const sw = this._st(id.sw);
     if (this._confirm && !this._st(this._confirm)) this._confirm = null;
     this._c.parentElement.className = `${running ? "on" : ""} ${fault ? "fault" : ""}`;
     const html = `
-<div class="photo" style="--img:url('${this._config.image || "/iwona_pellets/stove.jpg"}')">
+<div class="photo" style="--img:url('/iwona_pellets/stove.jpg')">
   <div class="fire" style="--k:${k}"><div class="glow"></div>
     <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="fg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff5a14"/><stop offset=".55" stop-color="#ffb347"/><stop offset="1" stop-color="#fff1b8"/></linearGradient></defs></svg>
     <div class="embers"></div><div class="flames">${flames}</div><div class="grate"></div></div>
@@ -239,12 +268,14 @@ ha-card { background:#222; color:#f4efe9; border-radius: 24px; padding:18px; ove
     <div class="mid"><div class="big">${fx(room, 1)}°</div><div class="metric"><div class="l">${this._t("room")}</div></div></div>
     <div class="col r">
       <div class="fan ${fb > 0 ? "spin" : ""}" style="--dur:${dur(fb)}s">${fanIcon}<div class="metric"><div class="v">${fx(fb)}%</div><div class="l">${this._t("blow")}</div></div></div>
+      ${hot}
       <div class="fan ${fe > 0 ? "spin" : ""}" style="--dur:${dur(fe)}s">${fanIcon}<div class="metric"><div class="v">${fx(fe)}%</div><div class="l">${this._t("extract")}</div></div></div>
     </div>
   </div>
   <div class="abs sels">${sel(id.prog, this._t("prog"))}${sel(id.fuel, this._t("fuel"))}</div>
   <div class="abs target">${tR == null ? "" : `<button class="pm" data-a="step" data-id="${id.tRoom}" data-v="${tR - 0.5}">−</button>
     <span>${this._t("target")} ${fx(tR, 1)}°</span><button class="pm" data-a="step" data-id="${id.tRoom}" data-v="${tR + 0.5}">+</button>`}</div>
+  ${air}
   ${sw ? `<button class="pwr ${sw.state === "on" ? "sel" : ""}" data-a="toggle" data-id="${id.sw}" title="${this._t("start")}" aria-label="${this._t("start")}"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.5a8 8 0 1 0 11.4 0"/></svg></button>` : ""}
   ${this._st(id.igniter) ? `<div class="heater ${this._st(id.igniter).state === "on" ? "on" : ""}"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><path d="M0 5H8L12 0L20 10L28 0L36 10L44 0L52 10L60 0L68 10L76 0L84 10L88 5H100"/></svg></div>` : ""}
   ${this._confirm ? `<div class="confirm"><div class="dlg">${this._t(this._st(this._confirm).state === "on" ? "askOff" : "askOn")}<div class="row"><button data-a="no">${this._t("no")}</button><button class="yes" data-a="yes" data-id="${this._confirm}">${this._t("yes")}</button></div></div></div>` : ""}
