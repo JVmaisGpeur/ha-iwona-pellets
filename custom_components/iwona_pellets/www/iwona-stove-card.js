@@ -38,7 +38,7 @@ const LABELS = { fr: { pellet: "Pellet", wood: "Bois", wood_pellet: "Bois/Pellet
 };
 
 const FIRE_FS = `precision highp float;
-uniform vec2 R; uniform float T, K, W, S; uniform vec4 F[8]; uniform float FL;
+uniform vec2 R; uniform float T, K, W; uniform vec4 F[8]; uniform float FL;
 const float A = 1.325;
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -79,9 +79,9 @@ void main(){
     wood(p, vec2(.30,.345), vec2(.66,.300), .046, 1.7, lit, col, cov);
     wood(p, vec2(.70,.285), vec2(1.06,.365), .043, 4.1, lit, col, cov);
   }
-  float sp = mix(1.,.55,S), v = 0.;
+  float sp = mix(1.75,1.,W), v = 0.;
   vec2 wv = vec2(fb(vec2(p.x*4.2, p.y*3.0 - T*sp*.85)), fb(vec2(p.x*4.2+9.1, p.y*3.0 - T*sp*.85)+4.7)) - .5;
-  vec2 pw = p + wv*vec2(.17,.10)*mix(1.,.6,S)*smoothstep(.0,.35,p.y-.20);
+  vec2 pw = p + wv*vec2(.17,.10)*1.*smoothstep(.0,.35,p.y-.20);
   float n1 = fb(vec2(pw.x*6.5, pw.y*3.1 - T*sp*1.25)), n2 = fb(vec2(pw.x*14.+2.3, pw.y*6.2 - T*sp*2.1));
   float n = n1*.68 + n2*.32, str = 1.-abs(2.*n1-1.);
   for(int i=0;i<8;i++){
@@ -90,7 +90,7 @@ void main(){
     if(y < -.5 || y > 1.6) continue;
     float yu = max(y,0.); if(W < .5 && p.y < .150) continue;
     float d = length(vec2(x*(.62+.95*yu)*(W < .5 ? 1.+.75*smoothstep(.22,0.,y) : 1.), min(y,0.)*2.6));
-    float e = 1.15 - d - yu*.62 - (1.-n)*yu*mix(1.55,1.10,S) + (n-.5)*.55;
+    float e = 1.15 - d - yu*.62 - (1.-n)*yu*1.55 + (n-.5)*.55;
     v += pow(max(e,0.),1.35);
   }
   v = 1.32*(1.-exp(-v*1.05));
@@ -113,7 +113,7 @@ void main(){
   }
   for(int i=0;i<5;i++){ float fi = float(i), ph = fract(T*(.16+.05*fi)+fi*.37), id = floor(T*(.16+.05*fi)+fi*.37);
     vec2 c = vec2((.33+.34*h2(vec2(fi,id)))*A + .05*sin(ph*9.+fi*2.), .30+ph*.62*(.5+.5*K));
-    col += vec3(1.3,.62,.18)*smoothstep(.0055,.0,length(p-c))*(1.-ph)*step(.35,K)*on*(1.-S*.6); }
+    col += vec3(1.3,.62,.18)*smoothstep(.0055,.0,length(p-c))*(1.-ph)*step(.35,K)*on; }
   float fo = smoothstep(.134,.126,u.y);
   vec3 pan = vec3(.022) + vec3(.030)*smoothstep(.100,.126,u.y) + lit*vec3(.16,.06,.02)*exp(-pow((u.x-.5)*3.2,2.))*smoothstep(.0,.13,u.y);
   float leg = smoothstep(.030,.024,abs(u.x-.262+(.126-u.y)*.28))+smoothstep(.030,.024,abs(u.x-.742-(.126-u.y)*.28));
@@ -138,10 +138,9 @@ void main(){
 
 /* Fire drawn by the graphics chip on the exact place of the glass (positions measured on stove.jpg).
  * heat = light and embers (0..1), flame = height of the flames (0..1), wood = logs, else the pellet burner. */
-const FIRE_STYLE = 0; // 0 = lively, 1 = calm
 class IwonaFire {
   constructor(canvas) {
-    this.c = canvas; this.soft = FIRE_STYLE; this.t = 20 + Math.random() * 50; this.scale = 1; this.width = 300;
+    this.c = canvas; this.t = 20 + Math.random() * 50; this.scale = 1; this.width = 300;
     this.to = { heat: 0, flame: 0, wood: true }; this.heat = this.flame = null; this.visible = true;
     this.still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this._tick = (ts) => this._frame(ts);
@@ -162,7 +161,7 @@ class IwonaFire {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    this.u = {}; for (const n of ["R", "T", "K", "W", "S", "F", "FL"]) this.u[n] = gl.getUniformLocation(p, n);
+    this.u = {}; for (const n of ["R", "T", "K", "W", "F", "FL"]) this.u[n] = gl.getUniformLocation(p, n);
     this.gl = gl;
   }
   get ready() { return !!this.gl; }
@@ -203,11 +202,11 @@ class IwonaFire {
   }
   /* Tongues of fire: place, base, width, height; the height follows the flames asked for and breathes */
   tongues() {
-    const t = this.t * (this.soft ? 0.6 : 1), k = this.flame;
+    const t = this.t * (this.to.wood ? 1 : 1.9), k = this.flame; // the extractor always draws on the pellet flame
     const n = (s, f) => 0.5 + 0.25 * Math.sin(t * f + s * 5.1) + 0.25 * Math.sin(t * f * 1.73 + s * 2.3);
     const L = this.to.wood
       ? [[0.5, 0.27, 0.135, 0.56, 0], [0.37, 0.26, 0.125, 0.47, 0.05], [0.635, 0.27, 0.13, 0.5, 0.03], [0.255, 0.245, 0.1, 0.31, 0.22], [0.75, 0.255, 0.1, 0.34, 0.2], [0.44, 0.24, 0.1, 0.36, 0.1], [0.57, 0.24, 0.1, 0.38, 0.12]]
-      : [[0.5, 0.175, 0.115, 0.52, 0], [0.47, 0.17, 0.08, 0.37, 0.08], [0.53, 0.17, 0.08, 0.4, 0.08]];
+      : [[0.5, 0.175, 0.12, 0.86, 0], [0.468, 0.17, 0.085, 0.62, 0.08], [0.532, 0.17, 0.085, 0.67, 0.08]];
     const out = new Float32Array(32);
     L.forEach(([x, b, w, h, th], i) => {
       const on = Math.min(1, Math.max(0, (k - th) / 0.15));
@@ -218,13 +217,13 @@ class IwonaFire {
   }
   draw(dt) {
     const gl = this.gl; if (!gl || this.heat == null) return;
-    const step = Math.min(1, dt * 0.9), v = this.soft ? 0.5 : 1;
+    const step = Math.min(1, dt * 0.9);
     this.t += dt; this.heat += (this.to.heat - this.heat) * step; this.flame += (this.to.flame - this.flame) * step;
     const { width: w, height: h } = this.c, t = this.t;
     gl.viewport(0, 0, w, h);
     gl.uniform2f(this.u.R, w, h); gl.uniform1f(this.u.T, t); gl.uniform1f(this.u.K, this.heat);
-    gl.uniform1f(this.u.W, this.to.wood ? 1 : 0); gl.uniform1f(this.u.S, this.soft);
-    gl.uniform1f(this.u.FL, 0.9 + v * (0.07 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 12.7 + 1) + 0.05 * Math.sin(t * 3.1)));
+    gl.uniform1f(this.u.W, this.to.wood ? 1 : 0);
+    gl.uniform1f(this.u.FL, 0.9 + 0.07 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 12.7 + 1) + 0.05 * Math.sin(t * 3.1));
     gl.uniform4fv(this.u.F, this.tongues());
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

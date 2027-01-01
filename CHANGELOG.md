@@ -3,7 +3,7 @@
 ## 0.14.0
 - **Adresse du boîtier de liaison** : nouveau capteur de diagnostic sur la fiche du poêle (adresse du convertisseur, port en attribut). Il reste lisible quand le poêle ne répond plus.
 - **Reconfigurer** : l'adresse, le port, l'adresse esclave et le mode du convertisseur se modifient sans supprimer l'intégration (*Paramètres → Appareils et services → Iwona Pellets → ⋮ → Reconfigurer*). Les nouveaux réglages sont essayés avant d'être enregistrés ; les entités et l'historique sont conservés.
-- **Carte, nouveau feu** : flammes, bûches et braises animées, calées exactement sur la vitre ; en mode pellet, une flamme centrale qui part du bas de la grille. La hauteur suit toujours la température des fumées. Poêle arrêté : plus de flammes, seulement des braises tant que les fumées sont chaudes. L'animation s'arrête quand la carte n'est pas visible et s'allège sur les écrans peu puissants.
+- **Carte, nouveau feu** : flammes, bûches et braises animées, calées exactement sur la vitre ; en mode pellet, une flamme centrale haute et nerveuse, comme tirée par l'extracteur. La hauteur suit toujours la température des fumées. Poêle arrêté : plus de flammes, seulement des braises tant que les fumées sont chaudes. L'animation s'arrête quand la carte n'est pas visible et s'allège sur les écrans peu puissants.
 - **Carte sur iPhone** : seules les zones qui changent sont redessinées ; la page ne remonte plus et une liste ouverte ne se referme plus à l'arrivée d'une mesure.
 - **Nettoyage** : la notification de la régulation pièces est retirée quand l'intégration est supprimée. Aucune entité n'est à supprimer à la main.
 
