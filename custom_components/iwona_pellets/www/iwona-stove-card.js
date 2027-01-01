@@ -70,8 +70,10 @@ void main(){
   vec3 col = wall*(.34*(1.-.5*K) + lit*(g*vec3(2.3,1.12,.50)+g2*vec3(.72,.33,.14)));
   col *= 1.-.45*smoothstep(.45,.95,u.y)*(1.-.4*K);
   float bw = mix(.035,.062,smoothstep(.13,.44,u.y)); float bx = abs(u.x-.492)-bw;
-  float pot = smoothstep(.004,-.004,bx)*smoothstep(.446,.440,u.y)*step(.13,u.y);
+  float pot = smoothstep(.004,-.004,bx)*smoothstep(.446,.440,u.y)*step(.13,u.y)*step(.5,W);
   col = mix(col, vec3(.035,.033,.033)+lit*vec3(.20,.085,.03)*smoothstep(-.02,0.,bx)+vec3(.07)*smoothstep(.425,.44,u.y), pot);
+  float tray = smoothstep(.096,.088,abs(u.x-.5)+(.165-u.y)*.25)*smoothstep(.170,.164,u.y)*step(.126,u.y)*step(W,.5);
+  col = mix(col, vec3(.040,.037,.036)+lit*vec3(.13,.055,.02)+vec3(.06)*smoothstep(.154,.164,u.y), tray);
   float cov = 0.;
   if(W > .5){
     wood(p, vec2(.30,.345), vec2(.66,.300), .046, 1.7, lit, col, cov);
@@ -86,7 +88,7 @@ void main(){
     vec4 f = F[i]; if(f.w < .01) continue;
     float y = (p.y-f.y)/f.w, x = (pw.x - f.x*A)/f.z;
     if(y < -.5 || y > 1.6) continue;
-    float yu = max(y,0.); if(W < .5 && p.y < .432) continue;
+    float yu = max(y,0.); if(W < .5 && p.y < .150) continue;
     float d = length(vec2(x*(.62+.95*yu)*(W < .5 ? 1.+.75*smoothstep(.22,0.,y) : 1.), min(y,0.)*2.6));
     float e = 1.15 - d - yu*.62 - (1.-n)*yu*mix(1.55,1.10,S) + (n-.5)*.55;
     v += pow(max(e,0.),1.35);
@@ -106,8 +108,8 @@ void main(){
     float tf = smoothstep(.30,.62,n2*str*1.30-max(0.,y)*mix(2.6,2.2,K))*smoothstep(-.02,.03,y)*smoothstep(.12,.25,u.x)*smoothstep(.88,.75,u.x)*K*on;
     col = col*(1.-.45*tf)+vec3(1.1,.48,.10)*tf*.9;
   } else {
-    float eb = smoothstep(.062,.03,abs(u.x-.492))*smoothstep(.405,.43,u.y)*smoothstep(.455,.44,u.y);
-    col += vec3(1.4,.42,.07)*eb*(.4+.8*fb(vec2(p.x*60.,T*.8)))*smoothstep(0.,.15,K)*on;
+    float eb = smoothstep(.088,.060,abs(u.x-.5))*smoothstep(.146,.162,u.y)*smoothstep(.184,.166,u.y);
+    col += vec3(1.4,.42,.07)*eb*(.35+.9*fb(vec2(p.x*60.,T*.8)))*smoothstep(0.,.15,K)*on;
   }
   for(int i=0;i<5;i++){ float fi = float(i), ph = fract(T*(.16+.05*fi)+fi*.37), id = floor(T*(.16+.05*fi)+fi*.37);
     vec2 c = vec2((.33+.34*h2(vec2(fi,id)))*A + .05*sin(ph*9.+fi*2.), .30+ph*.62*(.5+.5*K));
@@ -205,7 +207,7 @@ class IwonaFire {
     const n = (s, f) => 0.5 + 0.25 * Math.sin(t * f + s * 5.1) + 0.25 * Math.sin(t * f * 1.73 + s * 2.3);
     const L = this.to.wood
       ? [[0.5, 0.27, 0.135, 0.56, 0], [0.37, 0.26, 0.125, 0.47, 0.05], [0.635, 0.27, 0.13, 0.5, 0.03], [0.255, 0.245, 0.1, 0.31, 0.22], [0.75, 0.255, 0.1, 0.34, 0.2], [0.44, 0.24, 0.1, 0.36, 0.1], [0.57, 0.24, 0.1, 0.38, 0.12]]
-      : [[0.492, 0.44, 0.088, 0.4, 0], [0.478, 0.44, 0.06, 0.28, 0.1], [0.508, 0.44, 0.06, 0.3, 0.1]];
+      : [[0.5, 0.175, 0.115, 0.52, 0], [0.47, 0.17, 0.08, 0.37, 0.08], [0.53, 0.17, 0.08, 0.4, 0.08]];
     const out = new Float32Array(32);
     L.forEach(([x, b, w, h, th], i) => {
       const on = Math.min(1, Math.max(0, (k - th) / 0.15));

@@ -171,7 +171,6 @@ async def test_reconfigure_keeps_the_entities(socket_enabled, hass: HomeAssistan
         address = _entity(hass, entry, "sensor", "converter_address")
         assert hass.states.get(address).state == "127.0.0.1"
         assert hass.states.get(address).attributes["port"] == old.port
-        await old.stop()
 
         r = await entry.start_reconfigure_flow(hass)
         assert r["type"] is FlowResultType.FORM and r["step_id"] == "reconfigure"
@@ -190,8 +189,9 @@ async def test_reconfigure_keeps_the_entities(socket_enabled, hass: HomeAssistan
         assert await hass.config_entries.async_remove(entry.entry_id)
         await hass.async_block_till_done()
     finally:
-        await old.stop()
-        await new.stop()
+        # not stop(): it would wait for ever if a failure left a connection open
+        old.server.close()
+        new.server.close()
 
 
 async def test_choice_restored_after_restart(socket_enabled, hass: HomeAssistant) -> None:
