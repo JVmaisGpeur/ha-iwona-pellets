@@ -20,9 +20,10 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, REGULATION_INTERVAL
 from .coordinator import IwonaConfigEntry, IwonaCoordinator
+from .regulation import NOTIFICATION_ID
 from .services import async_register_services
 
-CARD_VERSION = "15"  # bump when www/iwona-stove-card.js changes (cache busting)
+CARD_VERSION = "16"  # bump when www/iwona-stove-card.js changes (cache busting)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -95,6 +96,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: IwonaConfigEntry) -> bo
     if unloaded:
         await entry.runtime_data.client.close()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: IwonaConfigEntry) -> None:
+    """Take away the notification of the rooms regulation with the integration."""
+    from homeassistant.components import persistent_notification
+
+    persistent_notification.async_dismiss(hass, NOTIFICATION_ID)
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: IwonaConfigEntry) -> None:

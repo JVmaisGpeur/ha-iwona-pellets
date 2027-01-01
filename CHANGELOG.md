@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0
+- **Adresse du boîtier de liaison** : nouveau capteur de diagnostic sur la fiche du poêle (adresse du convertisseur, port en attribut). Il reste lisible quand le poêle ne répond plus.
+- **Reconfigurer** : l'adresse, le port, l'adresse esclave et le mode du convertisseur se modifient sans supprimer l'intégration (*Paramètres → Appareils et services → Iwona Pellets → ⋮ → Reconfigurer*). Les nouveaux réglages sont essayés avant d'être enregistrés ; les entités et l'historique sont conservés.
+- **Carte, nouveau feu** : flammes, bûches et braises animées, calées exactement sur la vitre ; en mode pellet, une flamme sur le brûleur. La hauteur suit toujours la température des fumées. Poêle arrêté : plus de flammes, seulement des braises tant que les fumées sont chaudes. L'animation s'arrête quand la carte n'est pas visible et s'allège sur les écrans peu puissants.
+- **Carte sur iPhone** : seules les zones qui changent sont redessinées ; la page ne remonte plus et une liste ouverte ne se referme plus à l'arrivée d'une mesure.
+- **Nettoyage** : la notification de la régulation pièces est retirée quand l'intégration est supprimée. Aucune entité n'est à supprimer à la main.
+
 ## 0.13.0
 - **Régulation pièces de la distribution d'air chaud** : le sélecteur « Distribution d'air chaud » offre *Automatique* (le poêle règle l'air chaud selon son habillage) ou *Régulation pièces* (l'intégration règle la vitesse selon la moyenne de capteurs de température choisis dans les options, comparée à la « Consigne pièces »). Calcul chaque minute, zone morte 0,5 °C, vitesse maximale à 3 °C d'écart, rampe 10 %/min, vitesse dans les limites du poêle (40–100 %). Retour automatique au mode Auto du poêle hors chauffe, sans capteur valide (âge maximum 120 min), à l'arrêt ou au rechargement ; écriture non confirmée par relecture : régulation désactivée et notification.
 - Options : capteurs des pièces (avec poids facultatifs), nombre minimum de capteurs, âge maximum d'une mesure, écart maximal, zone morte, vitesses minimale et maximale, rampe.

@@ -7,7 +7,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import CONF_HOST, CONF_PORT, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -33,6 +33,7 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [IwonaSensor(coordinator, spec) for spec in SENSORS]
     entities.append(IwonaProcessStateSensor(coordinator))
     entities.append(IwonaLastErrorSensor(coordinator))
+    entities.append(IwonaConverterAddressSensor(coordinator))
     entities.append(IwonaRoomsAverageSensor(coordinator))
     entities.append(IwonaRequestedSpeedSensor(coordinator))
     entities.append(IwonaRegulationStateSensor(coordinator))
@@ -109,6 +110,29 @@ class IwonaLastErrorSensor(IwonaEntity, SensorEntity):
             "time": last.get("time"),
             "history": list(reversed(log))[:30],
         }
+
+
+class IwonaConverterAddressSensor(IwonaEntity, SensorEntity):
+    """Address of the RS485 converter, as entered in the configuration."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:ip-network-outline"
+
+    def __init__(self, coordinator: IwonaCoordinator) -> None:
+        super().__init__(coordinator, "converter_address")
+
+    @property
+    def available(self) -> bool:
+        """Most useful when the stove no longer answers."""
+        return True
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.config_entry.data[CONF_HOST]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int]:
+        return {"port": self.coordinator.config_entry.data[CONF_PORT]}
 
 
 class _RegulationSensor(IwonaEntity, SensorEntity):

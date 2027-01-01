@@ -77,6 +77,8 @@ Copiez le dossier `custom_components/iwona_pellets` dans le dossier `config/cust
 | Adresse esclave Modbus | celle réglée dans le poêle (1 par défaut) |
 | Mode du convertisseur | *Transparent* (trames RS485 brutes) ou *Passerelle Modbus TCP* |
 
+L'adresse du boîtier s'affiche ensuite sur la fiche du poêle (capteur de diagnostic **Adresse du boîtier de liaison**). Pour la changer : *Paramètres → Appareils et services → Iwona Pellets → ⋮ → Reconfigurer*. Les entités et l'historique sont conservés. Réservez une adresse fixe au convertisseur dans votre box pour ne pas avoir à le faire.
+
 Options (roue dentée de l'intégration) :
 
 - **Intervalle d'interrogation** : 15 s par défaut (5 à 300 s).
@@ -148,7 +150,7 @@ Quatre boutons (**Touche Menu, OK, +, −**, désactivés par défaut) envoient 
 
 ## Carte animée « Cheminée » et fond d'écran
 
-L'intégration embarque une carte Lovelace **`custom:iwona-stove-card`**, chargée automatiquement (aucune ressource à ajouter). Elle est construite uniquement avec les entités déjà fournies par l'intégration, donc **sans lecture de registre supplémentaire** : état du poêle, flamme animée (hauteur selon la température des fumées, de 20 à 300 °C ; une seule flamme centrale en mode pellet, toutes les flammes en mode bois et bois/pellet), ventilateurs qui tournent selon leur puissance, températures chaudière / fumées / ambiance, sorties (vis, allumeur), consigne d'ambiance du salon avec − / +, Start/Stop, sélecteurs de programme et de combustible, choix *Automatique / Régulation pièces* dans la tuile « Soufflage air chaud » (avec la consigne pièces en − / + et la moyenne des pièces), position du clapet d'air frais (flèche sur le tiroir à cendres, remplie selon l'ouverture, si le capteur *Position du clapet* est activé), bulle de défaut avec bouton « Effacer le défaut », résistance d'allumage qui rougeoie sous le foyer. Les entités sont détectées toutes seules ; au besoin, `entities: {room_temperature: sensor.xxx}` les remplace.
+L'intégration embarque une carte Lovelace **`custom:iwona-stove-card`**, chargée automatiquement (aucune ressource à ajouter). Elle est construite uniquement avec les entités déjà fournies par l'intégration, donc **sans lecture de registre supplémentaire** : état du poêle, feu animé (hauteur selon la température des fumées, de 20 à 300 °C ; une flamme sur le brûleur en mode pellet, des bûches en mode bois et bois/pellet ; braises seules quand le poêle est arrêté et encore chaud), ventilateurs qui tournent selon leur puissance, températures chaudière / fumées / ambiance, sorties (vis, allumeur), consigne d'ambiance du salon avec − / +, Start/Stop, sélecteurs de programme et de combustible, choix *Automatique / Régulation pièces* dans la tuile « Soufflage air chaud » (avec la consigne pièces en − / + et la moyenne des pièces), position du clapet d'air frais (flèche sur le tiroir à cendres, remplie selon l'ouverture, si le capteur *Position du clapet* est activé), bulle de défaut avec bouton « Effacer le défaut », résistance d'allumage qui rougeoie sous le foyer. Les entités sont détectées toutes seules ; au besoin, `entities: {room_temperature: sensor.xxx}` les remplace.
 
 La carte prend la photo de la cheminée comme fond, avec les mesures et les commandes posées dessus ; la vitre du foyer est **remplacée par l'animation** (flamme proportionnelle à la puissance, vitre sombre à l'arrêt). La photo fait partie de la carte et ne peut pas être remplacée : le foyer, les flammes et les autres éléments sont calés dessus. La photo est servie par l'intégration à l'adresse `/iwona_pellets/stove.jpg` et sert de fond au tableau de bord : voir [`dashboard_cheminee.yaml`](dashboard_cheminee.yaml) (vue de type *panel* avec `background`). Après une mise à jour de la carte, rechargez la page en vidant le cache (Ctrl+F5).
 
@@ -164,7 +166,7 @@ Le contrôleur donne un accès en **lecture** à tous ses réglages « par numé
 
 | Symptôme | Piste |
 |---|---|
-| « Impossible de joindre le convertisseur » | IP/port, convertisseur en mode TCP Server, pare-feu |
+| « Impossible de joindre le convertisseur » | IP/port (l'adresse a pu changer : *Reconfigurer*), convertisseur en mode TCP Server, pare-feu |
 | « Le convertisseur répond mais pas le poêle » | inverser A/B, adresse esclave, vitesse/parité/bits de stop identiques des deux côtés, niveau d'accès Modbus ≠ NONE |
 | Valeurs de température ×10 ou ÷10 | ouvrez un ticket avec la valeur lue et celle affichée sur le poêle |
 | Les valeurs sont toutes à 0 | mauvaise adresse esclave ou mauvais mode (transparent / Modbus TCP) |

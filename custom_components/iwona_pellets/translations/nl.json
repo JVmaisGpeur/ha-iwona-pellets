@@ -15,6 +15,20 @@
           "framing": "„Transparant” als de converter ruwe RS485-frames doorstuurt (standaard van de Elfin EW11). „Modbus TCP” als hij als Modbus-gateway werkt.",
           "slave": "1 werkt in de meeste gevallen: wijzig het alleen als u het adres in het Modbus-menu van de kachel hebt veranderd."
         }
+      },
+      "reconfigure": {
+        "title": "Adres van de converter",
+        "description": "Apparaat dat Home Assistant met de kachel verbindt (RS485-converter). De instellingen worden getest voordat ze worden opgeslagen; entiteiten en geschiedenis blijven behouden.",
+        "data": {
+          "host": "IP-adres of hostnaam van de converter",
+          "port": "TCP-poort",
+          "slave": "Modbus-slave-adres",
+          "framing": "Convertermodus"
+        },
+        "data_description": {
+          "framing": "„Transparant” als de converter ruwe RS485-frames doorstuurt (standaard van de Elfin EW11). „Modbus TCP” als hij als Modbus-gateway werkt.",
+          "slave": "1 werkt in de meeste gevallen: wijzig het alleen als u het adres in het Modbus-menu van de kachel hebt veranderd."
+        }
       }
     },
     "error": {
@@ -24,7 +38,8 @@
       "unknown": "Onverwachte fout, zie het Home Assistant-logboek."
     },
     "abort": {
-      "already_configured": "Deze kachel is al ingesteld."
+      "already_configured": "Deze kachel is al ingesteld.",
+      "reconfigure_successful": "De instellingen van de converter zijn opgeslagen."
     }
   },
   "options": {
@@ -180,6 +195,9 @@
           "disabled": "Uit",
           "modbus_error": "Onderbroken: communicatiefout"
         }
+      },
+      "converter_address": {
+        "name": "Adres van de converter"
       }
     },
     "binary_sensor": {

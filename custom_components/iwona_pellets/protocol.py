@@ -17,6 +17,8 @@ This module has no Home Assistant dependency so that it can be unit tested.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 import struct
 
 FRAMING_RTU_OVER_TCP = "rtu_over_tcp"
@@ -131,6 +133,13 @@ class ModbusClient:
         """Close the connection (it is reopened automatically on next use)."""
         async with self._lock:
             await self._close()
+
+    @asynccontextmanager
+    async def paused(self) -> AsyncIterator[None]:
+        """Keep the RS485 line free: no connection and no request meanwhile."""
+        async with self._lock:
+            await self._close()
+            yield
 
     # ------------------------------------------------------------------ #
     # Public API (addresses are the 0-based addresses sent on the wire)

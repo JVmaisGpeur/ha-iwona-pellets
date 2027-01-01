@@ -46,6 +46,19 @@ jobs:
           node-version: "20"
       - run: node --check custom_components/iwona_pellets/www/iwona-stove-card.js
 
+  iphone:
+    name: Carte sur iPhone
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pytest playwright
+      - run: playwright install --with-deps webkit
+      - run: pytest -q -rA tests/test_iphone.py
+
   home-assistant:
     name: Home Assistant réel
     runs-on: ubuntu-latest

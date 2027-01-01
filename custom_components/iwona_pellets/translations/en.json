@@ -15,6 +15,20 @@
           "framing": "'Transparent' if the converter forwards raw RS485 frames (Elfin EW11 default). 'Modbus TCP' if it acts as a Modbus gateway.",
           "slave": "1 works in most cases: only change it if you changed the address in the stove's Modbus menu."
         }
+      },
+      "reconfigure": {
+        "title": "Converter address",
+        "description": "Box that links Home Assistant to the stove (RS485 converter). The settings are tested before they are saved; entities and history are kept.",
+        "data": {
+          "host": "Converter IP address or host name",
+          "port": "TCP port",
+          "slave": "Modbus slave ID",
+          "framing": "Converter mode"
+        },
+        "data_description": {
+          "framing": "'Transparent' if the converter forwards raw RS485 frames (Elfin EW11 default). 'Modbus TCP' if it acts as a Modbus gateway.",
+          "slave": "1 works in most cases: only change it if you changed the address in the stove's Modbus menu."
+        }
       }
     },
     "error": {
@@ -24,7 +38,8 @@
       "unknown": "Unexpected error, see the Home Assistant log."
     },
     "abort": {
-      "already_configured": "This stove is already configured."
+      "already_configured": "This stove is already configured.",
+      "reconfigure_successful": "The converter settings are saved."
     }
   },
   "options": {
@@ -180,6 +195,9 @@
           "disabled": "Off",
           "modbus_error": "Suspended: communication error"
         }
+      },
+      "converter_address": {
+        "name": "Converter address"
       }
     },
     "binary_sensor": {

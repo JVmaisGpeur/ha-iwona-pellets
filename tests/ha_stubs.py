@@ -102,6 +102,15 @@ class ConfigFlow:
     def _abort_if_unique_id_configured(self):
         pass
 
+    def _get_reconfigure_entry(self):
+        return self.reconfigure_entry
+
+    def _async_current_entries(self):
+        return self.current_entries
+
+    def async_abort(self, *, reason):
+        return {"type": "abort", "reason": reason}
+
     def async_create_entry(self, *, title=None, data=None):
         return {"type": "create_entry", "title": title, "data": data}
 
@@ -203,7 +212,9 @@ def install() -> None:
     _mod("homeassistant.helpers.entity_registry", async_get=lambda hass: hass.entity_registry)
     _mod("homeassistant.components.persistent_notification",
          async_create=lambda hass, message, title=None, notification_id=None:
-         hass.notifications.append((notification_id, title, message)))
+         hass.notifications.append((notification_id, title, message)),
+         async_dismiss=lambda hass, notification_id: hass.notifications.__setitem__(
+             slice(None), [n for n in hass.notifications if n[0] != notification_id]))
     _mod("homeassistant.components.http", StaticPathConfig=_Any)
     _mod("homeassistant.components.frontend", add_extra_js_url=lambda hass, url: hass.js.append(url))
     _mod("homeassistant.components.switch", SwitchEntity=type("SwitchEntity", (), {}))

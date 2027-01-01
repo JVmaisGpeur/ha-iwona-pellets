@@ -154,6 +154,46 @@ async def _scenario_setup_options_regulation_and_unload(hass, stove, caplog) -> 
     assert not errors, errors
 
 
+async def test_reconfigure_keeps_the_entities(socket_enabled, hass: HomeAssistant) -> None:
+    """The converter moves to another address: same entities, new address."""
+    old, new = await _start_stove(), await _start_stove()
+    try:
+        assert await async_setup_component(hass, "http", {})
+        entry = MockConfigEntry(
+            domain=DOMAIN, title="Salon", unique_id=f"127.0.0.1:{old.port}:1",
+            data={"host": "127.0.0.1", "port": old.port, "slave": 1, "framing": "rtu_over_tcp"},
+        )
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        registry = er.async_get(hass)
+        before = {e.entity_id: e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
+        address = _entity(hass, entry, "sensor", "converter_address")
+        assert hass.states.get(address).state == "127.0.0.1"
+        assert hass.states.get(address).attributes["port"] == old.port
+        await old.stop()
+
+        r = await entry.start_reconfigure_flow(hass)
+        assert r["type"] is FlowResultType.FORM and r["step_id"] == "reconfigure"
+        r = await hass.config_entries.flow.async_configure(
+            r["flow_id"], {"host": "127.0.0.1", "port": 1, "slave": 1, "framing": "rtu_over_tcp"})
+        assert r["errors"] == {"base": "cannot_connect"}
+        r = await hass.config_entries.flow.async_configure(
+            r["flow_id"], {"host": "127.0.0.1", "port": new.port, "slave": 1, "framing": "rtu_over_tcp"})
+        assert r["type"] is FlowResultType.ABORT and r["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done()
+        assert entry.data["port"] == new.port and entry.unique_id == f"127.0.0.1:{new.port}:1"
+        assert entry.state is config_entries.ConfigEntryState.LOADED
+        assert hass.states.get(address).attributes["port"] == new.port
+        after = {e.entity_id: e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
+        assert after == before
+        assert await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()
+    finally:
+        await old.stop()
+        await new.stop()
+
+
 async def test_choice_restored_after_restart(socket_enabled, hass: HomeAssistant) -> None:
     stove = await _start_stove()
     try:

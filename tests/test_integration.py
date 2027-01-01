@@ -263,6 +263,105 @@ def test_config_flow():
         proto.ModbusClient.__init__.__defaults__ = orig
 
 
+def test_reconfigure_flow():
+    """New address of the converter: tested first, saved, entities kept."""
+    async def scenario():
+        stove = FakeStove(proto.FRAMING_RTU_OVER_TCP)
+        seed(stove)
+        await stove.start()
+        new = {"host": " 127.0.0.1 ", "port": stove.port, "slave": 1.0, "framing": proto.FRAMING_RTU_OVER_TCP}
+        calls = []
+        entry = SimpleNamespace(
+            entry_id="e1", unique_id="192.0.2.10:8899:1", update_listeners=[],
+            data={"host": "192.0.2.10", "port": 8899, "slave": 1, "framing": proto.FRAMING_RTU_OVER_TCP})
+        entries = SimpleNamespace(
+            async_update_entry=lambda e, **k: calls.append(("update", k)),
+            async_schedule_reload=lambda e: calls.append(("reload", e)))
+
+        def flow(others=()):
+            f = config_flow.IwonaConfigFlow()
+            f.hass = SimpleNamespace(config_entries=entries)
+            f.reconfigure_entry, f.current_entries = entry, [entry, *others]
+            return f
+
+        try:
+            r = await flow().async_step_reconfigure()
+            assert r["type"] == "form" and r["step_id"] == "reconfigure"
+            # a wrong address is refused, nothing is saved
+            r = await flow().async_step_reconfigure({**new, "port": 1})
+            assert r["errors"] == {"base": "cannot_connect"} and not calls
+            # the address of another stove is refused
+            other = SimpleNamespace(entry_id="e2", unique_id=f"127.0.0.1:{stove.port}:1")
+            r = await flow([other]).async_step_reconfigure(dict(new))
+            assert r == {"type": "abort", "reason": "already_configured"} and not calls
+            # entry waiting for the stove: saved and reloaded
+            r = await flow().async_step_reconfigure(dict(new))
+            assert r == {"type": "abort", "reason": "reconfigure_successful"}
+            saved = {**new, "host": "127.0.0.1", "slave": 1}
+            assert calls == [("update", {"unique_id": f"127.0.0.1:{stove.port}:1", "data": saved}), ("reload", "e1")]
+            # running entry: its polling waits during the test, its listener reloads it
+            calls.clear()
+            client = proto.ModbusClient("127.0.0.1", stove.port, 1)
+            await client.read_holding(0, 2)
+            entry.runtime_data, entry.update_listeners = SimpleNamespace(client=client), [print]
+            r = await flow().async_step_reconfigure(dict(new))
+            assert r["reason"] == "reconfigure_successful" and [c[0] for c in calls] == ["update"]
+            assert await client.read_holding(0, 2)  # the running client works again
+            await client.close()
+        finally:
+            await stove.stop()
+
+    run(scenario())
+
+
+def test_removal_takes_the_notification_away():
+    other = ("another", "t", "m")
+    hass = SimpleNamespace(notifications=[(regulation_mod.NOTIFICATION_ID, "t", "m"), other])
+    run(init_mod.async_remove_entry(hass, SimpleNamespace(entry_id="e1")))
+    assert hass.notifications == [other]
+
+
+def test_client_paused_keeps_the_line_free():
+    async def scenario():
+        stove = FakeStove(proto.FRAMING_RTU_OVER_TCP)
+        seed(stove)
+        await stove.start()
+        client = proto.ModbusClient("127.0.0.1", stove.port, 1)
+        try:
+            async with client.paused():
+                waiting = asyncio.create_task(client.read_holding(0, 2))
+                await asyncio.sleep(0.05)
+                assert not waiting.done()
+            assert len(await waiting) == 2
+        finally:
+            await client.close()
+            await stove.stop()
+
+    run(scenario())
+
+
+def test_converter_address_sensor():
+    async def scenario():
+        stove, coord, ents = await setup()
+        sensor = next(e for e in ents["sensor"] if e._attr_translation_key == "converter_address")
+        coord.last_update_success = False
+        assert sensor.native_value == coord.config_entry.data["host"]
+        assert sensor.extra_state_attributes == {"port": coord.config_entry.data["port"]}
+        assert sensor.available and sensor._attr_entity_category == "diagnostic"
+        await coord.client.close()
+        await stove.stop()
+
+    run(scenario())
+
+
+def test_card_has_no_container_units():
+    """Container units reset the scroll position of the page in Safari."""
+    path = os.path.join(os.path.dirname(importlib.import_module(pkg).__file__), "www", "iwona-stove-card.js")
+    card = open(path, encoding="utf-8").read()
+    assert "container-type" not in card and "@container" not in card
+    assert not __import__("re").search(r"\dcq[wh]\b", card)
+
+
 def test_options_flow():
     async def scenario():
         flow = config_flow.IwonaOptionsFlow()
@@ -306,7 +405,7 @@ def test_translations_match_entities():
 
     ents = run(scenario())
     base = os.path.dirname(importlib.import_module(pkg).__file__)
-    for lang in ("en", "fr"):
+    for lang in ("en", "fr", "de", "es", "it", "nl", "pl"):
         tr = json.load(open(f"{base}/translations/{lang}.json", encoding="utf-8"))
         for platform, entities in ents.items():
             for entity in entities:
@@ -331,6 +430,9 @@ def test_translations_match_entities():
         # config-flow keys
         user = tr["config"]["step"]["user"]["data"]
         assert set(user) == {"name", "host", "port", "slave", "framing"}
+        again = tr["config"]["step"]["reconfigure"]["data"]
+        assert set(again) == {"host", "port", "slave", "framing"}, lang
+        assert "reconfigure_successful" in tr["config"]["abort"], lang
         assert {"cannot_connect", "no_response", "invalid_response", "unknown"} <= set(tr["config"]["error"])
         assert set(tr["selector"]["framing"]["options"]) == set(proto.FRAMINGS)
         assert set(tr["selector"]["start_command"]["options"]) == set(const.START_COMMANDS)

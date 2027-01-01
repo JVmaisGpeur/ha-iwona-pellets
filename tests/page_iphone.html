@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Faux Home Assistant, valeurs inventées. La page entière défile, comme un tableau de bord. -->
+<style>:root{--divider-color:#ddd}body{margin:0}</style>
+<div id="page"></div>
+<script>
+const errs = [], S = {}, ents = {}, appels = [];
+addEventListener("error", (e) => errs.push(e.message));
+const add = (dom, key, state, attributes = {}) => {
+  const entity_id = `${dom}.${key}`;
+  ents[entity_id] = { platform: "iwona_pellets", translation_key: key, entity_id };
+  S[entity_id] = { entity_id, state: String(state), attributes };
+};
+add("sensor", "process_state", "Fonctionnement (bois)", { code: 21 });
+add("sensor", "room_temperature", 21.4); add("sensor", "boiler_temperature", 62); add("sensor", "exhaust_temperature", 240);
+add("sensor", "exhaust_fan_power", 40); add("sensor", "blow_in_fan_power", 55); add("sensor", "throttle_position", 30);
+add("sensor", "rooms_average_temperature", 19.2);
+add("binary_sensor", "flame", "on"); add("binary_sensor", "problem", "off", { errors: [] }); add("binary_sensor", "ignition", "off");
+add("switch", "stove", "on"); add("button", "clear_errors", "unknown");
+add("number", "target_room_temperature_day", 21); add("number", "rooms_target_temperature", 20);
+add("select", "program_mode", "day", { options: ["off", "day", "night"] });
+add("select", "fuel_mode", "wood_pellet", { options: ["pellet", "wood", "wood_pellet"] });
+add("select", "turbine_regulation", "rooms", { options: ["auto", "rooms"] });
+const hass = () => ({ states: { ...S }, entities: ents, language: "fr", formatEntityState: (s, o) => o || s.state, callService: (...a) => appels.push(a) });
+const pose1 = (id, state, attributes) => { S[id] = { ...S[id], state: String(state), attributes: attributes || S[id].attributes }; };
+const ombre = (nom, html) => customElements.define(nom, class extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = html; }
+});
+ombre("ha-card", "<style>:host{display:block;position:relative;box-sizing:border-box}</style><slot></slot>");
+ombre("faux-carte", "<style>:host{display:block}</style><slot></slot>");
+ombre("faux-barre", '<style>:host{display:block}.tete{position:fixed;top:0;left:0;right:0;height:56px;z-index:4;background:#fff}#vue{position:relative;display:flex;min-height:100vh;box-sizing:border-box;padding-top:56px}::slotted(*){flex:1 1 100%;max-width:100%}</style><div class="tete"></div><div id="vue"><slot></slot></div>');
+const image = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+let carte;
+async function pose() {
+  await customElements.whenDefined("iwona-stove-card");
+  carte = document.createElement("iwona-stove-card");
+  carte.setConfig({ type: "custom:iwona-stove-card" });
+  const barre = document.createElement("faux-barre"), boite = document.createElement("faux-carte");
+  carte.hass = hass();
+  boite.append(carte); barre.append(boite); document.getElementById("page").append(barre);
+  const suite = document.createElement("div"); suite.style.height = "900px"; document.getElementById("page").append(suite);
+  window.cadre = document.scrollingElement;
+  await new Promise((r) => setTimeout(r, 400));
+}
+const zone = (sel) => carte.shadowRoot.querySelector(sel);
+/* Descend dans la page, fait arriver des mesures comme en vrai et relève la position après chacune */
+async function lecture(depart, fois = 40) {
+  cadre.scrollTop = depart; await image();
+  const debut = cadre.scrollTop, toile = zone("canvas"), positions = [];
+  for (let i = 0; i < fois; i++) {
+    pose1("sensor.exhaust_temperature", 40 + i * 6); pose1("sensor.blow_in_fan_power", i % 4 ? 40 + i : 0);
+    pose1("sensor.room_temperature", 20 + i / 10); pose1("sensor.throttle_position", i * 2);
+    pose1("select.turbine_regulation", i % 5 ? "rooms" : "auto");
+    pose1("binary_sensor.problem", i % 7 ? "off" : "on", { errors: i % 7 ? [] : ["no_pellets"] });
+    carte.hass = hass(); await image(); positions.push(Math.round(cadre.scrollTop));
+  }
+  return { debut: Math.round(debut), sauts: positions.filter((p) => Math.abs(p - debut) > 1).length, hauteur: cadre.scrollHeight, visible: cadre.clientHeight, meme: toile === zone("canvas"), errs };
+}
+</script></html>

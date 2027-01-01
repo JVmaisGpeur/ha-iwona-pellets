@@ -15,6 +15,20 @@
           "framing": "„Transparent“, wenn der Konverter rohe RS485-Frames weiterleitet (Standard beim Elfin EW11). „Modbus TCP“, wenn er als Modbus-Gateway arbeitet.",
           "slave": "1 funktioniert in den meisten Fällen: nur ändern, wenn Sie die Adresse im Modbus-Menü des Ofens geändert haben."
         }
+      },
+      "reconfigure": {
+        "title": "Adresse des Konverters",
+        "description": "Gerät, das Home Assistant mit dem Ofen verbindet (RS485-Konverter). Die Einstellungen werden vor dem Speichern geprüft; Entitäten und Verlauf bleiben erhalten.",
+        "data": {
+          "host": "IP-Adresse oder Hostname des Konverters",
+          "port": "TCP-Port",
+          "slave": "Modbus-Slave-Adresse",
+          "framing": "Konvertermodus"
+        },
+        "data_description": {
+          "framing": "„Transparent“, wenn der Konverter rohe RS485-Frames weiterleitet (Standard beim Elfin EW11). „Modbus TCP“, wenn er als Modbus-Gateway arbeitet.",
+          "slave": "1 funktioniert in den meisten Fällen: nur ändern, wenn Sie die Adresse im Modbus-Menü des Ofens geändert haben."
+        }
       }
     },
     "error": {
@@ -24,7 +38,8 @@
       "unknown": "Unerwarteter Fehler, siehe Home-Assistant-Protokoll."
     },
     "abort": {
-      "already_configured": "Dieser Ofen ist bereits eingerichtet."
+      "already_configured": "Dieser Ofen ist bereits eingerichtet.",
+      "reconfigure_successful": "Die Einstellungen des Konverters sind gespeichert."
     }
   },
   "options": {
@@ -180,6 +195,9 @@
           "disabled": "Aus",
           "modbus_error": "Ausgesetzt: Kommunikationsfehler"
         }
+      },
+      "converter_address": {
+        "name": "Adresse des Konverters"
       }
     },
     "binary_sensor": {

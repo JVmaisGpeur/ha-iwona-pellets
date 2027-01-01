@@ -15,6 +15,20 @@
           "framing": "„Przezroczysty”, jeśli konwerter przekazuje surowe ramki RS485 (domyślnie w Elfin EW11). „Modbus TCP”, jeśli działa jako brama Modbus.",
           "slave": "1 działa w większości przypadków: zmień tylko wtedy, gdy zmieniono adres w menu Modbus pieca."
         }
+      },
+      "reconfigure": {
+        "title": "Adres konwertera",
+        "description": "Urządzenie łączące Home Assistant z piecem (konwerter RS485). Ustawienia są sprawdzane przed zapisaniem; encje i historia zostają zachowane.",
+        "data": {
+          "host": "Adres IP lub nazwa hosta konwertera",
+          "port": "Port TCP",
+          "slave": "Adres podrzędny Modbus (slave)",
+          "framing": "Tryb konwertera"
+        },
+        "data_description": {
+          "framing": "„Przezroczysty”, jeśli konwerter przekazuje surowe ramki RS485 (domyślnie w Elfin EW11). „Modbus TCP”, jeśli działa jako brama Modbus.",
+          "slave": "1 działa w większości przypadków: zmień tylko wtedy, gdy zmieniono adres w menu Modbus pieca."
+        }
       }
     },
     "error": {
@@ -24,7 +38,8 @@
       "unknown": "Nieoczekiwany błąd, zobacz dziennik Home Assistant."
     },
     "abort": {
-      "already_configured": "Ten piec jest już skonfigurowany."
+      "already_configured": "Ten piec jest już skonfigurowany.",
+      "reconfigure_successful": "Ustawienia konwertera zostały zapisane."
     }
   },
   "options": {
@@ -180,6 +195,9 @@
           "disabled": "Wyłączona",
           "modbus_error": "Wstrzymana: błąd komunikacji"
         }
+      },
+      "converter_address": {
+        "name": "Adres konwertera"
       }
     },
     "binary_sensor": {

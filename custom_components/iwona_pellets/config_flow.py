@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import logging
 from typing import Any
 
@@ -71,25 +72,26 @@ from .registers import BLOCK_STATES, to_address
 
 _LOGGER = logging.getLogger(__name__)
 
+_CONNECTION = {
+    vol.Required(CONF_HOST): str,
+    vol.Required(CONF_PORT, default=DEFAULT_PORT): vol.All(
+        vol.Coerce(int), vol.Range(min=1, max=65535)
+    ),
+    vol.Required(CONF_SLAVE, default=DEFAULT_SLAVE): NumberSelector(
+        NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)
+    ),
+    vol.Required(CONF_FRAMING, default=FRAMING_RTU_OVER_TCP): SelectSelector(
+        SelectSelectorConfig(
+            options=list(FRAMINGS),
+            translation_key="framing",
+            mode=SelectSelectorMode.DROPDOWN,
+        )
+    ),
+}
 USER_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_NAME, default=DEFAULT_NAME): str,
-        vol.Required(CONF_HOST): str,
-        vol.Required(CONF_PORT, default=DEFAULT_PORT): vol.All(
-            vol.Coerce(int), vol.Range(min=1, max=65535)
-        ),
-        vol.Required(CONF_SLAVE, default=DEFAULT_SLAVE): NumberSelector(
-            NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)
-        ),
-        vol.Required(CONF_FRAMING, default=FRAMING_RTU_OVER_TCP): SelectSelector(
-            SelectSelectorConfig(
-                options=list(FRAMINGS),
-                translation_key="framing",
-                mode=SelectSelectorMode.DROPDOWN,
-            )
-        ),
-    }
+    {vol.Required(CONF_NAME, default=DEFAULT_NAME): str, **_CONNECTION}
 )
+RECONFIGURE_SCHEMA = vol.Schema(_CONNECTION)
 
 
 async def _async_test_connection(data: dict[str, Any]) -> None:
@@ -103,6 +105,35 @@ async def _async_test_connection(data: dict[str, Any]) -> None:
         await client.close()
 
 
+async def _async_connection_error(data: dict[str, Any]) -> str | None:
+    """Translation key of what prevents the stove from answering, None when it does."""
+    try:
+        await _async_test_connection(data)
+    except ModbusConnectionError:
+        return "cannot_connect"
+    except ModbusTimeout:
+        return "no_response"
+    except ModbusError:
+        return "invalid_response"
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Unexpected error while testing the connection")
+        return "unknown"
+    return None
+
+
+def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **user_input,
+        CONF_HOST: user_input[CONF_HOST].strip(),
+        CONF_SLAVE: int(user_input[CONF_SLAVE]),  # the number box returns a float
+        CONF_PORT: int(user_input[CONF_PORT]),
+    }
+
+
+def _unique_id(data: dict[str, Any]) -> str:
+    return f"{data[CONF_HOST].lower()}:{data[CONF_PORT]}:{data[CONF_SLAVE]}"
+
+
 class IwonaConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the setup of a stove."""
 
@@ -113,33 +144,16 @@ class IwonaConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            host = user_input[CONF_HOST].strip()
-            user_input = {
-                **user_input,
-                CONF_HOST: host,
-                CONF_SLAVE: int(user_input[CONF_SLAVE]),  # the number box returns a float
-                CONF_PORT: int(user_input[CONF_PORT]),
-            }
-            await self.async_set_unique_id(
-                f"{host.lower()}:{user_input[CONF_PORT]}:{user_input[CONF_SLAVE]}"
-            )
+            user_input = _clean(user_input)
+            await self.async_set_unique_id(_unique_id(user_input))
             self._abort_if_unique_id_configured()
-            try:
-                await _async_test_connection(user_input)
-            except ModbusConnectionError:
-                errors["base"] = "cannot_connect"
-            except ModbusTimeout:
-                errors["base"] = "no_response"
-            except ModbusError:
-                errors["base"] = "invalid_response"
-            except Exception:  # noqa: BLE001
-                _LOGGER.exception("Unexpected error while testing the connection")
-                errors["base"] = "unknown"
+            if error := await _async_connection_error(user_input):
+                errors["base"] = error
             else:
                 return self.async_create_entry(
                     title=user_input[CONF_NAME],
                     data={
-                        CONF_HOST: host,
+                        CONF_HOST: user_input[CONF_HOST],
                         CONF_PORT: user_input[CONF_PORT],
                         CONF_SLAVE: user_input[CONF_SLAVE],
                         CONF_FRAMING: user_input[CONF_FRAMING],
@@ -148,6 +162,44 @@ class IwonaConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the address of the converter without losing the entities."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            user_input = _clean(user_input)
+            unique_id = _unique_id(user_input)
+            if any(
+                other.unique_id == unique_id and other.entry_id != entry.entry_id
+                for other in self._async_current_entries()
+            ):
+                return self.async_abort(reason="already_configured")
+            # two masters on the RS485 line would mix their answers: the polling
+            # of the running stove waits while the new settings are tested
+            running = getattr(entry, "runtime_data", None)
+            async with running.client.paused() if running else nullcontext():
+                error = await _async_connection_error(user_input)
+            if error:
+                errors["base"] = error
+            else:
+                self.hass.config_entries.async_update_entry(
+                    entry, unique_id=unique_id, data={**entry.data, **user_input}
+                )
+                # a loaded entry is reloaded by its update listener; one that is
+                # waiting for the stove has none yet
+                if not entry.update_listeners:
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return self.async_abort(reason="reconfigure_successful")
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                RECONFIGURE_SCHEMA, user_input or dict(entry.data)
+            ),
             errors=errors,
         )
 

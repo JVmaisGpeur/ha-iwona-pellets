@@ -15,6 +15,20 @@
           "framing": "« Transparent » si le convertisseur transmet les trames RS485 brutes (réglage par défaut de l'Elfin EW11). « Modbus TCP » s'il fait office de passerelle Modbus.",
           "slave": "1 convient dans la grande majorité des cas : ne la modifiez que si vous avez changé l'adresse dans le menu Modbus du poêle."
         }
+      },
+      "reconfigure": {
+        "title": "Adresse du boîtier de liaison",
+        "description": "Boîtier qui relie Home Assistant au poêle (convertisseur RS485). Les réglages sont essayés avant d'être enregistrés ; les entités et l'historique sont conservés.",
+        "data": {
+          "host": "Adresse IP ou nom d'hôte du convertisseur",
+          "port": "Port TCP",
+          "slave": "Adresse esclave Modbus",
+          "framing": "Mode du convertisseur"
+        },
+        "data_description": {
+          "framing": "« Transparent » si le convertisseur transmet les trames RS485 brutes (réglage par défaut de l'Elfin EW11). « Modbus TCP » s'il fait office de passerelle Modbus.",
+          "slave": "1 convient dans la grande majorité des cas : ne la modifiez que si vous avez changé l'adresse dans le menu Modbus du poêle."
+        }
       }
     },
     "error": {
@@ -24,7 +38,8 @@
       "unknown": "Erreur inattendue, consultez le journal de Home Assistant."
     },
     "abort": {
-      "already_configured": "Ce poêle est déjà configuré."
+      "already_configured": "Ce poêle est déjà configuré.",
+      "reconfigure_successful": "Les réglages du boîtier sont enregistrés."
     }
   },
   "options": {
@@ -180,6 +195,9 @@
           "disabled": "Désactivée",
           "modbus_error": "Suspendue : erreur de communication"
         }
+      },
+      "converter_address": {
+        "name": "Adresse du boîtier de liaison"
       }
     },
     "binary_sensor": {

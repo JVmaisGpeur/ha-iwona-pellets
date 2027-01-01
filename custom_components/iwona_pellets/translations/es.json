@@ -15,6 +15,20 @@
           "framing": "«Transparente» si el convertidor transmite las tramas RS485 en bruto (valor por defecto del Elfin EW11). «Modbus TCP» si actúa como pasarela Modbus.",
           "slave": "1 funciona en la mayoría de los casos: cámbiela solo si ha modificado la dirección en el menú Modbus de la estufa."
         }
+      },
+      "reconfigure": {
+        "title": "Dirección del convertidor",
+        "description": "Dispositivo que conecta Home Assistant con la estufa (convertidor RS485). Los ajustes se prueban antes de guardarse; se conservan las entidades y el historial.",
+        "data": {
+          "host": "Dirección IP o nombre de host del convertidor",
+          "port": "Puerto TCP",
+          "slave": "Dirección esclava Modbus",
+          "framing": "Modo del convertidor"
+        },
+        "data_description": {
+          "framing": "«Transparente» si el convertidor transmite las tramas RS485 en bruto (valor por defecto del Elfin EW11). «Modbus TCP» si actúa como pasarela Modbus.",
+          "slave": "1 funciona en la mayoría de los casos: cámbiela solo si ha modificado la dirección en el menú Modbus de la estufa."
+        }
       }
     },
     "error": {
@@ -24,7 +38,8 @@
       "unknown": "Error inesperado, consulte el registro de Home Assistant."
     },
     "abort": {
-      "already_configured": "Esta estufa ya está configurada."
+      "already_configured": "Esta estufa ya está configurada.",
+      "reconfigure_successful": "Los ajustes del convertidor se han guardado."
     }
   },
   "options": {
@@ -180,6 +195,9 @@
           "disabled": "Desactivada",
           "modbus_error": "Suspendida: error de comunicación"
         }
+      },
+      "converter_address": {
+        "name": "Dirección del convertidor"
       }
     },
     "binary_sensor": {
